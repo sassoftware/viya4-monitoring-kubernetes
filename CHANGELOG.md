@@ -4,7 +4,8 @@
 * **Metrics**
   * [FEATURE] Collect metrics from the SAS Redis Server exporter and display Redis
 availability, memory, client connections, and command rates in a SAS Redis Server dashboard.
-The Redis panels require a SAS Redis Server version that includes the metrics exporter.
+The Redis panels require a SAS Redis Server version that includes the metrics exporter. This feature is
+avalible for versions after 2026.09 LTS.
 
 ## Version 1.2.57 (19NOV2026)
 * **Overall**
