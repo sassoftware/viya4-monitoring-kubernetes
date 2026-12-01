@@ -803,16 +803,17 @@ fi
 log_notice ""
 
 if [ "$RBAC_PROXY_ENABLE" == "true" ] && { [ "$PROM_NODEPORT_ENABLE" == "true" ] || { [ "$AUTOGENERATE_INGRESS" == "true" ] && [ "$PROMETHEUS_INGRESS_ENABLE" == "true" ]; }; }; then
-    log_notice "PROMETHEUS: "
-    log_notice " Prometheus has been exposed via NodePort and/or ingress, but RBAC_PROXY_ENABLE is also set to 'true'."
-    log_notice " This means that every request to it must include a Kubernetes bearer token and requests without a "
-    log_notice " token are rejected with HTTP 401. In most cases, this also means the Prometheus web application cannot "
-    log_notice " be opened directly in a web browser since most browsers do not provide a mechanism for passing the required token."
-    log_notice " All other components of SAS Viya Monitoring will continue to work as expected. "
-    log_notice ""
-    log_notice " If you require unauthenticated access to Prometheus or need to create a service token, "
-    log_notice " see Getting Access to Prometheus in the SAS Viya Monitoring for Kubernetes Documentation for more information."
-    log_notice ""
+    log_warn "Prometheus has been exposed via NodePort and/or ingress while RBAC_PROXY_ENABLE is set to 'true'."
+    log_warn "Therefore, all requests to Prometheus must include a Kubernetes bearer token. Requests without a"
+    log_warn "token are rejected with HTTP 401."
+    log_warn ""
+    log_warn "This configuration typically prevents direct access to the Prometheus web application from a web"
+    log_warn "browser because most browsers do not provide a mechanism for passing the required token. All other"
+    log_warn "components of SAS Viya Monitoring will continue to work as expected."
+    log_warn ""
+    log_warn "If you require unauthenticated access to Prometheus or need to create a service token, see"
+    log_warn "'Getting Access to Prometheus' in the SAS Viya Monitoring for Kubernetes documentation."
+    log_message ""
 fi
 
 #log_notice ""
