@@ -1,9 +1,30 @@
 # SAS Viya Monitoring for Kubernetes
 ## Unreleased
-* **Metrics**
   * [FIX] Fixed an edge-case issue related to the TLS configuration of the
  Prometheus resource when upgrading a deployment originally deployed with
  very early versions of Helm 3 (prior to Helm 3.6.3) with Helm 4.
+ 
+## Version 1.2.57 (19NOV2026)
+* **Overall**
+  * [FEATURE] Support for the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/) has been added.
+This includes a new [sample](samples/gateway-api/README.md) for manually configuring Gateway API resources,
+as well as auto-generation support: set the environment variable `INGRESS_TYPE` to `gateway-api`, along
+with `AUTOGENERATE_INGRESS=true` and `BASE_DOMAIN`. A compatible Gateway API implementation, `GatewayClass`,
+and `Gateway` must already exist in the cluster, identified via the new `GATEWAY_CLASS_NAME`,
+`GATEWAY_NAME`, and `GATEWAY_NAMESPACE` environment variables. Both host-based and path-based routing
+are supported. This project requires Gateway API v1.5.0 or later.
+* **Logging**  
+  * [CHANGE] Improved handling of log messages from Vault
+* **Metrics**
+  * [FEATURE] Support for collecting and reporting on metrics from Vault has been added. This
+includes a new ServiceMonitor (sas-vault-server) and a new Grafana dashboards (Vault/Overview).
+To disable deployment of the new dashboard, set the environment variable VAULT_DASH to to false
+prior to running the deployment scripts.
+
+## Version 1.2.56 (06NOV2026)
+* **Metrics**
+  * [FIX] A bug which prevented the auto-generation of storage class customization when
+the auto-generation of Contour-based access was also enabled has been fixed.
   * [FIX] The SAS Arke, SAS Micro Analytic Service (MAS) and PostgreSQL Details (pgmonitor)
 Grafana dashboards now use the dashboard's datasource variable instead of a hard-coded
 reference to a datasource named "Prometheus".  This allows these dashboards to work when
