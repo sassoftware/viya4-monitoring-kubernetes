@@ -8,11 +8,9 @@
 # =======
 # Tempo
 # =======
-# https://github.com/grafana/helm-charts/blob/main/charts/tempo/
+# https://github.com/grafana-community/helm-charts/blob/main/charts/tempo/
 
 tempo:
-  searchEnabled: true
-
   multitenancyEnabled: false
   # -- If true, Tempo will report anonymous usage data about the shape of a deployment to Grafana Labs
   reportingEnabled: false
@@ -20,10 +18,12 @@ tempo:
     # -- If true, enables Tempo's metrics generator (https://grafana.com/docs/tempo/next/metrics-generator/)
     enabled: true
 
-  global_overrides:
-    max_traces_per_user: 5000000
-    ingestion_burst_size_bytes: 500000000
-    ingestion_rate_limit_bytes: 500000000
+  overrides:
+    defaults:
+      ingestion:
+        max_traces_per_user: 5000000
+        burst_size_bytes: 500000000
+        rate_limit_bytes: 500000000
 
   retention: 24h
 
@@ -35,16 +35,8 @@ tempo:
     grpc_server_max_recv_msg_size: 500000000
     grpc_server_max_send_msg_size: 500000000
 
-  ingester:
-    flush_all_on_shutdown: true
+  liveStore:
     max_block_duration: 5m
-    lifecycler:
-      ring:
-        replication_factor: 1
-
-  compactor:
-    compaction:
-      block_retention: 24h
 
   querier:
     frontend_worker:

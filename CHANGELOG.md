@@ -1,4 +1,19 @@
 # SAS Viya Monitoring for Kubernetes
+## Unreleased
+* **Tracing**
+> [!IMPORTANT]
+> * [BREAKING CHANGE] `monitoring/values-tempo.yaml` was updated for the Tempo 3.x configuration
+schema: `global_overrides` is now `overrides.defaults.ingestion`, the `ingester` block is now
+`liveStore`, and the `compactor` block was removed (retention is still enforced via the existing
+top-level `retention` setting). If you supply a custom Tempo values file (`TEMPO_USER_YAML`) that
+sets any of the legacy keys, those settings will silently no longer take effect; update them to
+the new keys above.
+  * [UPGRADE] Tempo upgraded from 2.10.7 to 3.1.1
+  * [UPGRADE] Tempo Helm chart upgraded from 2.2.3 to 3.2.1
+  * [CHANGE] Removed the `searchEnabled` setting from `monitoring/values-tempo.yaml`; Tempo removed
+this flag back in 2.0.0 and search has been enabled by default ever since, so it has had no effect
+for some time.
+
 ## Version 1.2.57 (19NOV2026)
 * **Overall**
   * [FEATURE] Support for the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/) has been added.
