@@ -11,8 +11,7 @@ the new keys above.
   * [UPGRADE] Tempo upgraded from 2.10.7 to 3.1.1
   * [UPGRADE] Tempo Helm chart upgraded from 2.2.3 to 3.2.1
   * [CHANGE] Removed the `searchEnabled` setting from `monitoring/values-tempo.yaml`; Tempo removed
-this flag back in 2.0.0 and search has been enabled by default ever since, so it has had no effect
-for some time.
+this flag and search has been enabled by default.
 
 ## Version 1.2.57 (19NOV2026)
 * **Overall**
