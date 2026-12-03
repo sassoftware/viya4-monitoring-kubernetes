@@ -1,4 +1,9 @@
 # SAS Viya Monitoring for Kubernetes
+## Unreleased
+  * [FIX] Fixed an edge-case issue related to the TLS configuration of the
+ Prometheus resource when upgrading a deployment originally deployed with
+ very early versions of Helm 3 (prior to Helm 3.6.3) with Helm 4.
+ 
 ## Version 1.2.57 (19NOV2026)
 * **Overall**
   * [FEATURE] Support for the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/) has been added.
@@ -25,9 +30,9 @@ Grafana dashboards now use the dashboard's datasource variable instead of a hard
 reference to a datasource named "Prometheus".  This allows these dashboards to work when
 the default Prometheus datasource is not the one containing SAS Viya Monitoring metrics.
 * **Logging**
-  * [CHANGE] Additional fields from JSON-formatted log messages emitted from 
+  * [CHANGE] Additional fields from JSON-formatted log messages emitted from
 RabbitMQ are now captured. The `domain` and `pid` values are now stored as
-`properties.domain` and `properties.process_pid` within the OpenSearch indexes. 
+`properties.domain` and `properties.process_pid` within the OpenSearch indexes.
 
 ## Version 1.2.55 (02OCT2026)
 * **Overall**
