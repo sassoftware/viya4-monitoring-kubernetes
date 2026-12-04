@@ -182,11 +182,11 @@ curl -fS "${plugin_url}" -o "${plugin_dir}/${plugin_file}" || {
 # Validation failures are reported but do NOT stop the script.
 log_verbose "Validating checksum of [${plugin_file}]"
 checksum_url="${plugin_url}.sha1"
-expected_sum=$(curl -fsSL "${checksum_url}" 2>/dev/null | awk '{print tolower($1)}')
+expected_sum=$(curl -fsSL "${checksum_url}" 2> /dev/null | awk '{print tolower($1)}')
 
-if command -v sha1sum >/dev/null 2>&1; then
+if command -v sha1sum > /dev/null 2>&1; then
     actual_sum=$(sha1sum "${plugin_dir}/${plugin_file}" | awk '{print tolower($1)}')
-elif command -v shasum >/dev/null 2>&1; then
+elif command -v shasum > /dev/null 2>&1; then
     actual_sum=$(shasum -a 1 "${plugin_dir}/${plugin_file}" | awk '{print tolower($1)}')
 else
     actual_sum=""
