@@ -173,7 +173,7 @@ plugin_url="https://github.com/grafana/opensearch-datasource/releases/download/v
 log_verbose "Downloading Grafana Opensearch datasource plugin version [""${GRAFANA_DATASOURCE_PLUGIN_VERSION}""]"
 mkdir -p "$plugin_dir"
 
-curl -fS "${plugin_url}" -o "${plugin_dir}/${plugin_file}" || {
+curl -fSL "${plugin_url}" -o "${plugin_dir}/${plugin_file}" || {
     log_error "Failed to download Grafana datasource plugin"
     exit 1
 }
