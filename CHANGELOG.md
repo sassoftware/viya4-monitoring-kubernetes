@@ -35,7 +35,7 @@ original higher '1000m' (1 CPU) setting in your USER_DIR/logging/user-values-ope
   * [UPGRADE] Prometheus Operator has been upgraded from 0.93.0 to 0.95.2
   * [UPGRADE] Prometheus Pushgateway Helm chart has been upgraded from 3.7.0 to 3.11.1
   * [UPGRADE] Prometheus Pushgateway has been upgraded from 1.11.3 to 1.11.5
-  * [UPGRADE] Prometheus Node Exporter has been upgraded from 1.11.1 to 1.13.1
+  * [UPGRADE] Prometheus Node Exporter has been upgraded from 1.12.1 to 1.13.1
   * [UPGRADE] Kube-rbac-proxy has been upgraded from 0.22.1 to 0.23.1
   * [UPGRADE] OpenSearch Grafana datasource has been upgraded from 2.34.3 to 2.34.7
 
