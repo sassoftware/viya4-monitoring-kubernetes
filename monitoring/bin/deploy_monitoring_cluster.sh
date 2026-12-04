@@ -191,6 +191,7 @@ fi
 
 # Remove existing DaemonSets in case of an upgrade-in-place
 kubectl delete daemonset -n "$MON_NS" -l app=prometheus-node-exporter --ignore-not-found
+kubectl delete daemonset -n "$MON_NS" -l app.kubernetes.io/name=prometheus-node-exporter --ignore-not-found
 
 # Optional workload node placement support
 MON_NODE_PLACEMENT_ENABLE=${MON_NODE_PLACEMENT_ENABLE:-${NODE_PLACEMENT_ENABLE:-false}}
@@ -769,6 +770,22 @@ if [ "$helmExitCode" -ne 0 ]; then
     exit "$helmExitCode"
 fi
 
+if [ "$RBAC_PROXY_ENABLE" == "true" ]; then
+    prometheusName="${promName}-prometheus"
+    prometheusResource=$(kubectl -n "$MON_NS" get prometheus "$prometheusName" --ignore-not-found --show-managed-fields -o json)
+    if [ -n "$prometheusResource" ]; then
+        prometheusWebManaged=$(yq -p=json '(.spec.web != null) and ([.metadata.managedFields[]? |
+            select(.manager == "Go-http-client") |
+            select(.fieldsV1."f:spec" | has("f:web"))] | length > 0)' \
+            <<< "$prometheusResource")
+        if [ "$prometheusWebManaged" == "true" ]; then
+            log_debug "Removing obsolete spec.web sub-tree from [$MON_NS/$prometheusName]"
+            kubectl -n "$MON_NS" patch prometheus "$prometheusName" --type=json \
+                -p='[{"op":"remove","path":"/spec/web"}]'
+        fi
+    fi
+fi
+
 if [ "$applyBackendTlsPolicy" == "true" ]; then
     if [ "$ALERTMANAGER_INGRESS_ENABLE" == "true" ]; then
         apply_backend_tls_policy "$MON_NS" v4m-alertmanager-backend-tls v4m-alertmanager alertmanager-tls-secret
@@ -926,6 +943,20 @@ fi
 set +e
 bin/show_app_url.sh GRAFANA
 set -e
+
+if [ "$RBAC_PROXY_ENABLE" == "true" ] && { [ "$PROM_NODEPORT_ENABLE" == "true" ] || { [ "$AUTOGENERATE_INGRESS" == "true" ] && [ "$PROMETHEUS_INGRESS_ENABLE" == "true" ]; }; }; then
+    log_warn "Prometheus has been exposed via NodePort and/or ingress while RBAC_PROXY_ENABLE is set to 'true'."
+    log_warn "Therefore, all requests to Prometheus must include a Kubernetes bearer token. Requests without a"
+    log_warn "token are rejected with HTTP 401."
+    log_warn ""
+    log_warn "This configuration typically prevents direct access to the Prometheus web application from a web"
+    log_warn "browser because most browsers do not provide a mechanism for passing the required token. All other"
+    log_warn "components of SAS Viya Monitoring will continue to work as expected."
+    log_warn ""
+    log_warn "If you require unauthenticated access to Prometheus or need to create a service token, see"
+    log_warn "'Getting Access to Prometheus' in the SAS Viya Monitoring for Kubernetes documentation."
+    log_message ""
+fi
 
 #log_notice ""
 #log_notice "================================================================================"

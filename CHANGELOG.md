@@ -1,5 +1,23 @@
 # SAS Viya Monitoring for Kubernetes
+
 ## Unreleased 
+* **Tracing**
+> [!IMPORTANT]
+> * [BREAKING CHANGE] `monitoring/values-tempo.yaml` was updated for the Tempo 3.x configuration
+schema: `global_overrides` is now `overrides.defaults.ingestion`, `ingester.max_block_duration` moves
+under `liveStore`, and the `compactor` block was removed (retention is still enforced via the
+existing top-level `retention` setting). `ingester.flush_all_on_shutdown` and `ingester.lifecycler`
+have no `liveStore` equivalent and must simply be dropped. If you supply a custom Tempo values file
+(`TEMPO_USER_YAML`) that sets any of the legacy keys, those settings will silently no longer take
+effect; update them per the above.
+  * [UPGRADE] Tempo upgraded from 2.10.7 to 3.1.1
+  * [UPGRADE] Tempo Helm chart upgraded from 2.2.3 to 3.2.1
+  * [CHANGE] Removed the `searchEnabled` setting from `monitoring/values-tempo.yaml`; Tempo removed
+this flag and search has been enabled by default.
+* **Metrics**
+  * [FIX] Fixed an edge-case issue related to the TLS configuration of the
+ Prometheus resource when upgrading a deployment originally deployed with
+ very early versions of Helm 3 (prior to Helm 3.6.3) with Helm 4.
   * [UPGRADE] Kube-Prometheus Stack Helm chart has been upgraded from 88.2.0 to 94.3.0
   * [UPGRADE] Grafana Helm Chart (for OpenShift deployments) has been upgraded from 12.10.4 to 14.7.0
   * [UPGRADE] Alertmanager has been upgraded from 0.33.1 to 0.35.1
@@ -42,9 +60,9 @@ Grafana dashboards now use the dashboard's datasource variable instead of a hard
 reference to a datasource named "Prometheus".  This allows these dashboards to work when
 the default Prometheus datasource is not the one containing SAS Viya Monitoring metrics.
 * **Logging**
-  * [CHANGE] Additional fields from JSON-formatted log messages emitted from 
+  * [CHANGE] Additional fields from JSON-formatted log messages emitted from
 RabbitMQ are now captured. The `domain` and `pid` values are now stored as
-`properties.domain` and `properties.process_pid` within the OpenSearch indexes. 
+`properties.domain` and `properties.process_pid` within the OpenSearch indexes.
 
 ## Version 1.2.55 (02OCT2026)
 * **Overall**
