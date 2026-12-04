@@ -1,5 +1,5 @@
 # SAS Viya Monitoring for Kubernetes
-## Unreleased 
+## Version 1.2.58 (04DEC2026) 
 * **Tracing**
 > [!IMPORTANT]
 > * [BREAKING CHANGE] `monitoring/values-tempo.yaml` was updated for the Tempo 3.x configuration
