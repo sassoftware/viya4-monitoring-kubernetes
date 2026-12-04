@@ -1,0 +1,230 @@
+# Sample: directs the metric-monitoring components to nodes that are
+# labeled and tainted with workload.sas.com/class=v4m. This is a sample
+# only; it is not a recommended configuration. See the README.md file
+# for this sample before using these values.
+#
+# To use, copy the stanzas below into this file in your USER_DIR:
+#   $USER_DIR/monitoring/user-values-prom-operator.yaml
+#
+# Each component has its own section. Copy only the sections for
+# the components that you want to direct to specific nodes. If
+# your file already contains a section with the same name (for
+# example, grafana), add the stanzas to that existing section.
+
+# Prometheus Operator
+prometheusOperator:
+  # Job that creates and patches the admission webhook certificate
+  admissionWebhooks:
+    patch:
+      tolerations:
+      - key: "workload.sas.com/class"
+        operator: "Equal"
+        value: "v4m"
+        effect: "NoSchedule"
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            preference:
+              matchExpressions:
+              - key: workload.sas.com/class
+                operator: In
+                values:
+                - v4m
+          - weight: 50
+            preference:
+              matchExpressions:
+              - key: workload.sas.com/class
+                operator: NotIn
+                values:
+                - compute
+                - cas
+                - stateless
+                - stateful
+                - connect
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: kubernetes.azure.com/mode
+                operator: NotIn
+                values:
+                - system
+  tolerations:
+  - key: "workload.sas.com/class"
+    operator: "Equal"
+    value: "v4m"
+    effect: "NoSchedule"
+  affinity:
+    nodeAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        preference:
+          matchExpressions:
+          - key: workload.sas.com/class
+            operator: In
+            values:
+            - v4m
+      - weight: 50
+        preference:
+          matchExpressions:
+          - key: workload.sas.com/class
+            operator: NotIn
+            values:
+            - compute
+            - cas
+            - stateless
+            - stateful
+            - connect
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+        - matchExpressions:
+          - key: kubernetes.azure.com/mode
+            operator: NotIn
+            values:
+            - system
+
+# Alertmanager
+alertmanager:
+  alertmanagerSpec:
+    tolerations:
+    - key: "workload.sas.com/class"
+      operator: "Equal"
+      value: "v4m"
+      effect: "NoSchedule"
+    affinity:
+      nodeAffinity:
+        preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          preference:
+            matchExpressions:
+            - key: workload.sas.com/class
+              operator: In
+              values:
+              - v4m
+        - weight: 50
+          preference:
+            matchExpressions:
+            - key: workload.sas.com/class
+              operator: NotIn
+              values:
+              - compute
+              - cas
+              - stateless
+              - stateful
+              - connect
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+          - matchExpressions:
+            - key: kubernetes.azure.com/mode
+              operator: NotIn
+              values:
+              - system
+
+# Prometheus
+prometheus:
+  prometheusSpec:
+    tolerations:
+    - key: "workload.sas.com/class"
+      operator: "Equal"
+      value: "v4m"
+      effect: "NoSchedule"
+    affinity:
+      nodeAffinity:
+        preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          preference:
+            matchExpressions:
+            - key: workload.sas.com/class
+              operator: In
+              values:
+              - v4m
+        - weight: 50
+          preference:
+            matchExpressions:
+            - key: workload.sas.com/class
+              operator: NotIn
+              values:
+              - compute
+              - cas
+              - stateless
+              - stateful
+              - connect
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+          - matchExpressions:
+            - key: kubernetes.azure.com/mode
+              operator: NotIn
+              values:
+              - system
+
+# kube-state-metrics
+kube-state-metrics:
+  tolerations:
+  - key: "workload.sas.com/class"
+    operator: "Equal"
+    value: "v4m"
+    effect: "NoSchedule"
+  affinity:
+    nodeAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        preference:
+          matchExpressions:
+          - key: workload.sas.com/class
+            operator: In
+            values:
+            - v4m
+      - weight: 50
+        preference:
+          matchExpressions:
+          - key: workload.sas.com/class
+            operator: NotIn
+            values:
+            - compute
+            - cas
+            - stateless
+            - stateful
+            - connect
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+        - matchExpressions:
+          - key: kubernetes.azure.com/mode
+            operator: NotIn
+            values:
+            - system
+
+# Grafana
+grafana:
+  tolerations:
+  - key: "workload.sas.com/class"
+    operator: "Equal"
+    value: "v4m"
+    effect: "NoSchedule"
+  affinity:
+    nodeAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        preference:
+          matchExpressions:
+          - key: workload.sas.com/class
+            operator: In
+            values:
+            - v4m
+      - weight: 50
+        preference:
+          matchExpressions:
+          - key: workload.sas.com/class
+            operator: NotIn
+            values:
+            - compute
+            - cas
+            - stateless
+            - stateful
+            - connect
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+        - matchExpressions:
+          - key: kubernetes.azure.com/mode
+            operator: NotIn
+            values:
+            - system

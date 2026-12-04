@@ -1,0 +1,41 @@
+# Sample: directs the Elasticsearch Exporter to nodes that are labeled
+# and tainted with workload.sas.com/class=v4m. This is a sample only; it
+# is not a recommended configuration. See the README.md file for this
+# sample before using these values.
+#
+# To use, copy the stanzas below into this file in your USER_DIR:
+#   $USER_DIR/logging/user-values-es-exporter.yaml
+
+tolerations:
+- key: "workload.sas.com/class"
+  operator: "Equal"
+  value: "v4m"
+  effect: "NoSchedule"
+affinity:
+  nodeAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+    - weight: 100
+      preference:
+        matchExpressions:
+        - key: workload.sas.com/class
+          operator: In
+          values:
+          - v4m
+    - weight: 50
+      preference:
+        matchExpressions:
+        - key: workload.sas.com/class
+          operator: NotIn
+          values:
+          - compute
+          - cas
+          - stateless
+          - stateful
+          - connect
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+      - matchExpressions:
+        - key: kubernetes.azure.com/mode
+          operator: NotIn
+          values:
+          - system

@@ -61,6 +61,8 @@ from SAS Viya components.
 * [ingress](ingress) - Deploys using host-based or path-based ingress.
 * [namespace-monitoring](namespace-monitoring) - Separates cluster monitoring
 from SAS Viya monitoring.
+* [node-placement](node-placement) - Directs components to specific Kubernetes
+  nodes or node pools.
 
 
 ## Other Samples
