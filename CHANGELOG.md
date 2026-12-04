@@ -3,6 +3,8 @@
   * [FIX] Fixed an edge-case issue related to the TLS configuration of the
  Prometheus resource when upgrading a deployment originally deployed with
  very early versions of Helm 3 (prior to Helm 3.6.3) with Helm 4.
+  * [FEATURE] A new sample demonstrates how to direct one, some, or all of the metric-monitoring and log-monitoring 
+ components to specific Kubernetes nodes or node pools.
  
 ## Version 1.2.57 (19NOV2026)
 * **Overall**
