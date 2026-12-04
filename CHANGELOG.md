@@ -3,6 +3,10 @@
   * [FIX] Fixed an edge-case issue related to the TLS configuration of the
  Prometheus resource when upgrading a deployment originally deployed with
  very early versions of Helm 3 (prior to Helm 3.6.3) with Helm 4.
+  * [CHANGE] The `setup_airgap.sh` script now validates the downloaded OpenSearch
+ datasource plugin (Grafana) against the SHA1 checksum published on the plugin's
+ download site. If the file cannot be validated, an error or warning is displayed,
+ but script execution continues.
  
 ## Version 1.2.57 (19NOV2026)
 * **Overall**
