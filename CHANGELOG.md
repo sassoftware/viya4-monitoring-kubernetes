@@ -1,5 +1,4 @@
 # SAS Viya Monitoring for Kubernetes
-
 ## Unreleased 
 * **Tracing**
 > [!IMPORTANT]
@@ -14,6 +13,12 @@ effect; update them per the above.
   * [UPGRADE] Tempo Helm chart upgraded from 2.2.3 to 3.2.1
   * [CHANGE] Removed the `searchEnabled` setting from `monitoring/values-tempo.yaml`; Tempo removed
 this flag and search has been enabled by default.
+* **Logging**
+  * [CHANGE] CPU resource requests for OpenSearch pods lowered to '500m' to ease intial
+pod scheduling.  This will not have any impact on performance unless the underlying
+Kubernetes nodes are subject to CPU contention.  If these pods are regularly throttled
+due to CPU contention for extended periods of time, you may want to revert to the
+original higher '1000m' (1 CPU) setting in your USER_DIR/logging/user-values-opensearch.yaml file.
 * **Metrics**
   * [FIX] Fixed an edge-case issue related to the TLS configuration of the
  Prometheus resource when upgrading a deployment originally deployed with
