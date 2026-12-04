@@ -1,5 +1,19 @@
 # SAS Viya Monitoring for Kubernetes
 ## Unreleased
+* **Tracing**
+> [!IMPORTANT]
+> * [BREAKING CHANGE] `monitoring/values-tempo.yaml` was updated for the Tempo 3.x configuration
+schema: `global_overrides` is now `overrides.defaults.ingestion`, `ingester.max_block_duration` moves
+under `liveStore`, and the `compactor` block was removed (retention is still enforced via the
+existing top-level `retention` setting). `ingester.flush_all_on_shutdown` and `ingester.lifecycler`
+have no `liveStore` equivalent and must simply be dropped. If you supply a custom Tempo values file
+(`TEMPO_USER_YAML`) that sets any of the legacy keys, those settings will silently no longer take
+effect; update them per the above.
+  * [UPGRADE] Tempo upgraded from 2.10.7 to 3.1.1
+  * [UPGRADE] Tempo Helm chart upgraded from 2.2.3 to 3.2.1
+  * [CHANGE] Removed the `searchEnabled` setting from `monitoring/values-tempo.yaml`; Tempo removed
+this flag and search has been enabled by default.
+* **Metrics**
   * [FIX] Fixed an edge-case issue related to the TLS configuration of the
  Prometheus resource when upgrading a deployment originally deployed with
  very early versions of Helm 3 (prior to Helm 3.6.3) with Helm 4.
