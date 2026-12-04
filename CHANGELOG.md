@@ -1,5 +1,6 @@
 # SAS Viya Monitoring for Kubernetes
-## Unreleased
+
+## Unreleased 
 * **Tracing**
 > [!IMPORTANT]
 > * [BREAKING CHANGE] `monitoring/values-tempo.yaml` was updated for the Tempo 3.x configuration
@@ -17,7 +18,22 @@ this flag and search has been enabled by default.
   * [FIX] Fixed an edge-case issue related to the TLS configuration of the
  Prometheus resource when upgrading a deployment originally deployed with
  very early versions of Helm 3 (prior to Helm 3.6.3) with Helm 4.
- 
+  * [UPGRADE] Kube-Prometheus Stack Helm chart has been upgraded from 88.2.0 to 94.3.0
+  * [UPGRADE] Grafana Helm Chart (for OpenShift deployments) has been upgraded from 12.10.4 to 14.7.0
+  * [UPGRADE] Alertmanager has been upgraded from 0.33.1 to 0.35.1
+  * [UPGRADE] The Admission Webhook certificate generator (kube-webhook-certgen) has been upgraded from 1.8.2 to 1.11.1
+  * [UPGRADE] The config-reloader has been upgraded from 0.93.0 to 0.95.2
+  * [UPGRADE] Grafana has been upgraded from 13.0.3 to 13.3.2
+  * [UPGRADE] The k8s-sidecar has been upgraded from 2.10.1 to 2.14.3
+  * [UPGRADE] Kube-State-Metrics has been upgraded from 2.19.1 to 2.20.0
+  * [UPGRADE] Prometheus has been upgraded from 3.13.2 to 3.16.0
+  * [UPGRADE] Prometheus Operator has been upgraded from 0.93.0 to 0.95.2
+  * [UPGRADE] Prometheus Pushgateway Helm chart has been upgraded from 3.7.0 to 3.11.1
+  * [UPGRADE] Prometheus Pushgateway has been upgraded from 1.11.3 to 1.11.5
+  * [UPGRADE] Prometheus Node Exporter has been upgraded from 1.11.1 to 1.13.1
+  * [UPGRADE] Kube-rbac-proxy has been upgraded from 0.22.1 to 0.23.1
+  * [UPGRADE] OpenSearch Grafana datasource has been upgraded from 2.34.3 to 2.34.7
+
 ## Version 1.2.57 (19NOV2026)
 * **Overall**
   * [FEATURE] Support for the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/) has been added.
