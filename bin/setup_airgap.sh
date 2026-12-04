@@ -173,9 +173,37 @@ plugin_url="https://github.com/grafana/opensearch-datasource/releases/download/v
 log_verbose "Downloading Grafana Opensearch datasource plugin version [""${GRAFANA_DATASOURCE_PLUGIN_VERSION}""]"
 mkdir -p "$plugin_dir"
 
-curl -fS "${plugin_url}" -o "${plugin_dir}/${plugin_file}" || {
+curl -fSL "${plugin_url}" -o "${plugin_dir}/${plugin_file}" || {
     log_error "Failed to download Grafana datasource plugin"
     exit 1
 }
+
+# Validate the downloaded plugin against the checksum file published alongside it.
+# Validation failures are reported but do NOT stop the script.
+log_verbose "Validating checksum of [${plugin_file}]"
+checksum_url="${plugin_url}.sha1"
+expected_sum=$(curl -fsSL "${checksum_url}" 2> /dev/null | awk '{print tolower($1)}')
+
+if command -v sha1sum > /dev/null 2>&1; then
+    actual_sum=$(sha1sum "${plugin_dir}/${plugin_file}" | awk '{print tolower($1)}')
+elif command -v shasum > /dev/null 2>&1; then
+    actual_sum=$(shasum -a 1 "${plugin_dir}/${plugin_file}" | awk '{print tolower($1)}')
+else
+    actual_sum=""
+fi
+
+if [[ ! $expected_sum =~ ^[0-9a-f]{40}$ ]]; then
+    log_warn "Unable to obtain a valid published SHA1 checksum for Grafana datasource plugin; the downloaded file could NOT be validated."
+    log_warn "Checksum URL: ${checksum_url}"
+elif [[ -z $actual_sum ]]; then
+    log_warn "No SHA1 utility (sha1sum or shasum) found; the downloaded Grafana datasource plugin could NOT be validated."
+elif [[ $expected_sum != "$actual_sum" ]]; then
+    log_error "Checksum validation FAILED for Grafana datasource plugin [${plugin_dir}/${plugin_file}]."
+    log_error "Expected: ${expected_sum}"
+    log_error "Actual:   ${actual_sum}"
+    log_error "The file may be incomplete or corrupted. Delete it and re-run this script, or download it manually from: ${plugin_url}"
+else
+    log_info "Checksum validated for Grafana datasource plugin [${plugin_file}]"
+fi
 
 log_notice "Script Complete."
