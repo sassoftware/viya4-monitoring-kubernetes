@@ -1,4 +1,9 @@
 # SAS Viya Monitoring for Kubernetes
+## Unreleased
+* **Overall**
+  * [CHANGE] Clarified the warning for backend TLS certificates predating SAN support: the failure
+it describes only applies to Gateway API's `BackendTLSPolicy`, not Contour or NGINX deployments.
+
 ## Version 1.2.58 (04DEC2026) 
 * **Tracing**
 > [!IMPORTANT]
