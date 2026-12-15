@@ -4,6 +4,16 @@
   * [CHANGE] Clarified the warning for backend TLS certificates predating SAN support: the failure
 it describes only applies to Gateway API's `BackendTLSPolicy`, not default Contour or ingress-nginx
 configurations, which don't validate backend certificates.
+* **Logging**
+  * [UPGRADE] OpenSearch upgraded from 3.8.0 to 3.10.1
+  * [UPGRADE] OpenSearch Dashboards upgraded from 3.8.0 to 3.10.0
+  * [UPGRADE] OpenSearch Helm chart upgraded from 3.8.0 to 3.11.0
+  * [UPGRADE] OpenSearch Dashboards Helm chart upgraded from 3.8.0 to 3.10.0
+  * [UPGRADE] Fluent Bit upgraded from 5.1.2 to 5.2.1
+  * [UPGRADE] Fluent Bit Helm chart upgraded from 0.58.2 to 0.59.0
+  * [UPGRADE] Elasticsearch Exporter upgraded from 1.10.0 to 1.11.0
+  * [UPGRADE] Elasticsearch Exporter Helm chart upgraded from 7.4.0 to 8.3.0
+  * [UPGRADE] OpenSearch Grafana datasource has been upgraded from 2.34.7 to 2.34.9
 
 ## Version 1.2.58 (04DEC2026) 
 * **Tracing**
