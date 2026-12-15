@@ -6,7 +6,7 @@ data:
     [FILTER]
        Name modify
        Match *
-       Set  fb_configMap_version 0.2.33
+       Set  fb_configMap_version 0.2.34a
        #Set clusterID NOT_SET
        # initialized to N to force level standardization
        Set  __temp_level_fixed   N
@@ -1154,8 +1154,6 @@ data:
        storage.sync normal
        storage.backlog.mem_limit 5M
        storage.metrics On
-
-  parsers.conf: ""
 
 kind: ConfigMap
 metadata:
