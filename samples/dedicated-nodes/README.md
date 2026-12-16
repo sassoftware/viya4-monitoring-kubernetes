@@ -1,4 +1,4 @@
-# Directing Components to Specific Nodes
+# Running Components on Dedicated Nodes
 
 **Note:** This sample is provided for users who want to control which
 Kubernetes nodes (or node pools) the SAS Viya Monitoring for Kubernetes
@@ -13,10 +13,15 @@ workload node placement strategy and are directed to the SAS Viya `stateless`
 and `stateful` node pools.
 
 This sample presents a third option: directing one, some, or all of the
-components to nodes that you choose. The sample uses a dedicated node pool
-that is identified by the value `v4m`, and it treats all of the SAS Viya node
-pools (`cas`, `compute`, `connect`, `stateful`, and `stateless`) as unsuitable
-for the components.
+components to nodes that you choose. It is separate from, and is not used
+with, the SAS Viya workload node placement strategy. The sample treats all of
+the SAS Viya node pools (`cas`, `compute`, `connect`, `stateful`, and
+`stateless`) as unsuitable for the components.
+
+The sample uses the value `v4m` to identify the dedicated nodes. This value is
+only an example. It has no special meaning to SAS Viya Monitoring for
+Kubernetes, and you can use any other value that you prefer. See
+[Use a Different Value](#use-a-different-value).
 
 ## Using This Sample
 
@@ -25,16 +30,17 @@ files. These files are stored in a local directory outside of your
 repository that is identified by the `USER_DIR` environment variable.
 
 Unlike most samples, the files in this sample are not intended to be copied
-to your `USER_DIR` directory as they are. Each file contains only the
-`tolerations` and `affinity` stanzas for a component. Copy the stanzas for
-the components that you want to direct to specific nodes into the
+to your `USER_DIR` directory as they are. Each `*.yaml` file contains only the
+`tolerations` and `affinity` stanzas for one or more components. Copy the
+stanzas for the components that you want to direct to specific nodes into the
 corresponding files in your `USER_DIR` directory.
 
 ### Prepare the Nodes
 
 Add a label and a taint to each node that you want the components to run on.
 The label enables the components to find the nodes. The taint prevents other
-pods from being scheduled on the nodes.
+pods from being scheduled on the nodes. These commands use the example value
+`v4m`:
 
 ```bash
 kubectl label nodes <node-name> workload.sas.com/class=v4m
@@ -51,8 +57,18 @@ and
 [Assigning Pods to Nodes](https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/)
 in the Kubernetes documentation.
 
-If you use a label, a taint, or a value other than the ones shown, change the
-`tolerations` and `affinity` stanzas to match.
+### Use a Different Value
+
+You can replace `v4m` with any valid Kubernetes label value, such as
+`monitoring`. Use the same value in all of these places:
+
+* the label and the taint on the nodes
+* the `value` field in each `tolerations` stanza that you copy
+* the `In` expression in each `affinity` stanza that you copy (`nodeAffinity`
+  for OpenSearch)
+
+Do not use a value that SAS Viya uses for its own node pools, such as
+`stateless` or `stateful`.
 
 ### Configure the Components
 
@@ -79,6 +95,12 @@ than adding the section a second time.
 The OpenSearch Helm chart uses a `nodeAffinity` stanza rather than an
 `affinity` stanza. Use the stanza as it appears in the sample file.
 
+### Disable Workload Node Placement
+
+The `user.env` file in this sample sets `NODE_PLACEMENT_ENABLE` to `false`,
+which is the default value. If the `user.env` file in your `USER_DIR` directory
+sets this variable to `true`, change it to `false`.
+
 ### Deploy
 
 After you finish modifying the customization files, deploy the
@@ -88,8 +110,7 @@ scripts.
 ## Notes
 
 * Do not set `NODE_PLACEMENT_ENABLE`, `MON_NODE_PLACEMENT_ENABLE`, or
-  `LOG_NODE_PLACEMENT_ENABLE` to `true` for the components that you configure
-  with this sample.
+  `LOG_NODE_PLACEMENT_ENABLE` to `true` when you use this sample.
 * The sample expresses the node pool as a preference
   (`preferredDuringSchedulingIgnoredDuringExecution`). If none of the labeled
   nodes can accept a pod, the pod can be scheduled on any other node that

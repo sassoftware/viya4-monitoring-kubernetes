@@ -1,10 +1,15 @@
-# Sample: directs the Fluent Bit Kubernetes events collector to nodes
-# that are labeled and tainted with workload.sas.com/class=v4m. This is
-# a sample only; it is not a recommended configuration. See the
-# README.md file for this sample before using these values.
+# Sample: directs Grafana (OpenShift only) to nodes that are labeled and
+# tainted with workload.sas.com/class=v4m. The value "v4m" is only an
+# example; you can use any value. This is a sample only; it is not a
+# recommended configuration. See the README.md file for this sample
+# before using these values.
 #
 # To use, copy the stanzas below into this file in your USER_DIR:
-#   $USER_DIR/logging/user-values-fluent-bit-events.yaml
+#   $USER_DIR/monitoring/user-values-openshift-grafana.yaml
+#
+# NOTE: This file is only used for deployments on OpenShift
+#       clusters. On other clusters, use the grafana section of
+#       user-values-prom-operator.yaml instead.
 
 tolerations:
 - key: "workload.sas.com/class"
