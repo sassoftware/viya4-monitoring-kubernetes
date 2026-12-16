@@ -1,7 +1,0 @@
-# Place overrides for the OpenSearch Helm Chart Here
-
-# Access to OpenSearch is optional and disabled by default. To enable it,
-# set OPENSEARCH_INGRESS_ENABLE=true in ../user.env; the Contour HTTPProxy
-# resource is then auto-generated.
-
-# The StorageClass is auto-generated from STORAGECLASS in ../user.env

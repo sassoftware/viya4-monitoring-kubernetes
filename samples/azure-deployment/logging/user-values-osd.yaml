@@ -1,5 +1,0 @@
-# Place overrides for the OpenSearch Dashboards Helm Chart Here
-
-# Access to OpenSearch Dashboards (Contour HTTPProxy resources and, for
-# path-based routing, SERVER_BASEPATH) is auto-generated from the
-# AUTOGENERATE_INGRESS settings in ../user.env.

@@ -1,24 +1,35 @@
 # Deployment on Azure
 
-This sample shows the customizations that are necessary if you deploy
-on Microsoft Azure. The sample uses Contour as the ingress controller and
-auto-generates the HTTPProxy resources for the web applications
-(`AUTOGENERATE_INGRESS=true`, `INGRESS_TYPE=contour`). Contour must be installed
-in the cluster. For manual HTTPProxy configuration, see the [Contour sample](../contour).
+This sample shows customizations for deploying on Microsoft Azure. The sample
+uses Contour as the ingress controller and auto-generates the HTTPProxy resources
+for the web applications (`AUTOGENERATE_INGRESS=true`, `INGRESS_TYPE=contour`).
+Contour must be installed in the cluster. For manual HTTPProxy configuration, see
+the [Contour sample](../contour).
+
+In addition, the sample auto-generates the configuration needed to identify a
+specific StorageClass to use for the PVCs (`AUTOGENERATE_STORAGECLASS=true`).
+
+_Note: this feature does **not** create any StorageClass resources, it only allows you
+to identify an existing StorageClass. The StorageClass referenced must already exist._
 
 ## Instructions
 
-1. Copy this directory to a local directory (for example, `my-viya4mon-user-dir/`).
+1. Copy this directory to a local directory. For example:
+
+```bash
+cp samples/azure-deployment my-viya4mon-user-dir -r
+```
 
 2. Set `STORAGECLASS` in `user.env` to the StorageClass to use for all PVCs.
-By default, the sample uses the AKS built-in `managed-csi-premium` StorageClass
-(Premium SSD; requires VM sizes that support premium storage). Any existing
-StorageClass works. To use the custom `Standard_LRS` StorageClass defined in
-`azuredisk-v4m.yaml` instead, set `STORAGECLASS=azuredisk-v4m` and apply that file
-(step 6). To use
-different StorageClasses per component, set `PROMETHEUS_STORAGECLASS`,
+To use different StorageClasses per component, set `PROMETHEUS_STORAGECLASS`,
 `ALERTMANAGER_STORAGECLASS`, `GRAFANA_STORAGECLASS`, `PUSHGATEWAY_STORAGECLASS`
-or `OPENSEARCH_STORAGECLASS`. See [Customize StorageClass](https://documentation.sas.com/?cdcId=obsrvcdc&cdcVersion=v_003&docsetId=obsrvdply&docsetTarget=n0auhd4hutsf7xn169hfvriysz4e.htm#p1lvxtk81r8jgun1d789fqaz3lq1).
+or `OPENSEARCH_STORAGECLASS`. See [Customize StorageClass](https://documentation.sas.com/?cdcId=obsrvcdc&cdcVersion=default&docsetId=obsrvdply&docsetTarget=n0auhd4hutsf7xn169hfvriysz4e.htm#p1lvxtk81r8jgun1d789fqaz3lq1).
+
+> [!IMPORTANT]
+> The `azuredisk-v4m` StorageClass used in this sample is only an example created
+> primarily for demonstration purposes. It is neither a recommendation nor a requirement.
+> You can set `STORAGECLASS` to the name of any StorageClass. The only requirement is
+> that the StorageClass must exist prior to running the deployment scripts.
 
 3. Set `BASE_DOMAIN` in `user.env` to the host name used to access the web
 applications. `ROUTING` selects path-based (default) or host-based routing (see
@@ -34,14 +45,18 @@ namespaces. Otherwise the generated HTTPProxy resources remain invalid. See
    (change the command to use local path that you created in step 1):
 
 ```bash
-export USER_DIR=my-viya4mon-user-dir/azure-deployment
+export USER_DIR=my-viya4mon-user-dir
 ```
 
-6. If you use the `azuredisk-v4m` StorageClass, run this command:
+6. If you use the `azuredisk-v4m` StorageClass, run this command to create it:
 
 ```bash
 kubectl apply -f $USER_DIR/azuredisk-v4m.yaml
 ```
+
+Skip this step if you set `STORAGECLASS` to a different StorageClass. As noted in
+step 2, `azuredisk-v4m` is only an example for demonstration purposes, and the
+StorageClass you specify must exist prior to running the deployment scripts.
 
 7. Run the standard deployment scripts to deploy monitoring and logging 
 components in Azure.
