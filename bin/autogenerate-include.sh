@@ -67,7 +67,7 @@ function get_app_ingress_fqdn {
     #
     # appGroupSegment (e.g. 'logging', 'monitoring') is included in the
     # returned FQDN for most current use-cases (e.g. path-based Contour,
-    # both host and path-based Gateway API.  It is NOT used for either
+    # both host and path-based Gateway API).  It is NOT used for either
     # routing variation of ingress-nginx nor for host-based Contour.
     #
     # Gateway API's ListenerSet needs it for both routing modes: two namespaces
