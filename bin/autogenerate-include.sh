@@ -62,26 +62,35 @@ export -f create_ingress_certs
 function get_app_ingress_fqdn {
     # Assumes ROUTING and BASE_DOMAIN set
     #
-    # Inputs: fqdn, path, [appGroupSegment]
-    # Returns:  fqdn to applicaiton
+    # Inputs: fqdn, path, appGroupSegment
+    # Returns:  fqdn to application
     #
-    # appGroupSegment is optional and only used for default FQDN construction
-    # (producing "$app.$appGroupSegment.$BASE_DOMAIN" for host-based, or
-    # "$appGroupSegment.$BASE_DOMAIN" for path-based, instead of plain
-    # "$app.$BASE_DOMAIN"/"$BASE_DOMAIN"). Gateway API's ListenerSet needs it
-    # for both routing modes: two namespaces sharing one Gateway each need a
-    # distinguishable hostname for their own listener/TLS cert (host-based:
-    # SNI can't disambiguate two fully-wildcard listeners on the same port;
-    # path-based: two ListenerSets can't claim the identical bare BASE_DOMAIN
-    # either -- see create_listenerset), so monitoring's and logging's apps
-    # can't share one flat BASE_DOMAIN the way Contour's HTTPProxy allows (it
-    # has no equivalent tenant-level listener object to collide). Omit it (as
-    # Contour/ingress-nginx callers do) to keep prior behavior unchanged.
+    # appGroupSegment (e.g. 'logging', 'monitoring') is included in the
+    # returned FQDN for most current use-cases (e.g. path-based Contour,
+    # both host and path-based Gateway API).  It is NOT used for either
+    # routing variation of ingress-nginx nor for host-based Contour.
+    #
+    # Gateway API's ListenerSet needs it for both routing modes: two namespaces
+    # sharing one Gateway each need a distinguishable hostname for their own
+    # listener/TLS cert (host-based: SNI can't disambiguate two fully-wildcard
+    # listeners on the same port; path-based: two ListenerSets can't claim the
+    # identical bare BASE_DOMAIN either -- see create_listenerset), so the metric
+    # monitoring and log monitoring apps cannot share one flat BASE_DOMAIN the
+    # way Contour's HTTPProxy allows.
+
     local app_fqdn app_path appGroupSegment
 
     app_fqdn=$1
     app_path=$2
     appGroupSegment=$3
+
+    if [ "$INGRESS_TYPE" == "ingress-nginx" ]; then
+        # ingress-nginx: appGroupSegment is never used
+        appGroupSegment=""
+    elif [ "$INGRESS_TYPE" == "contour" ] && [ "$ROUTING" == "host" ]; then
+        # contour: appGroupSegment is only used for path-based
+        appGroupSegment=""
+    fi
 
     if [ -z "$app_fqdn" ]; then
         if [ "$ROUTING" == "host" ]; then
@@ -122,7 +131,7 @@ function create_httpproxy {
     sampleFile="samples/contour/${routing}-based/$app_group/${app_prefix}_httpproxy.yaml"
 
     # Construct host for application URL
-    targetFqdn="$(get_app_ingress_fqdn "$fqdn" "$path")"
+    targetFqdn="$(get_app_ingress_fqdn "$fqdn" "$path" "$app_group")"
 
     resourceDefFile="$TMP_DIR/${app_prefix}_httpproxy_def_file.yaml"
     touch "$resourceDefFile"

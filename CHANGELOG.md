@@ -4,6 +4,11 @@
   * [CHANGE] Clarified the warning for backend TLS certificates predating SAN support: the failure
 it describes only applies to Gateway API's `BackendTLSPolicy`, not default Contour or ingress-nginx
 configurations, which don't validate backend certificates.
+* **Metrics**
+  * [FIX] Fixed an issue causing improper construction of the `root_url` (for Grafana)
+and the `externalURL` (Prometheus and Alertmanager)  configuration options.  The incorrect
+URLs were only surfaced in secondary functionality (e.g. links in alert notifications,
+Grafana shared links, etc.); all web applications and monitoring components worked properly.
 
 ## Version 1.2.58 (04DEC2026) 
 * **Tracing**

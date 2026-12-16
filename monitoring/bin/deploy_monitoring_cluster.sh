@@ -299,23 +299,17 @@ if [ "$AUTOGENERATE_INGRESS" == "true" ]; then
         create_ingress_certs "$MON_NS" "$ingress_tls_secret" "$INGRESS_CERT" "$INGRESS_KEY"
     fi
 
-    # Gateway API's ListenerSet needs a namespace segment in each app's
-    # default host-based FQDN (see get_app_ingress_fqdn); other ingress types
-    # are unaffected (appGroupSegment stays empty).
-    appGroupSegment=""
-    [ "$INGRESS_TYPE" == "gateway-api" ] && appGroupSegment="monitoring"
-
     ALERTMANAGER_INGRESS_ENABLE="${ALERTMANAGER_INGRESS_ENABLE:-false}"
     ALERTMANAGER_PATH="${ALERTMANAGER_PATH:-alertmanager}"
-    ALERTMANAGER_FQDN="$(get_app_ingress_fqdn "$ALERTMANAGER_FQDN" "$ALERTMANAGER_PATH" "$appGroupSegment")"
+    ALERTMANAGER_FQDN="$(get_app_ingress_fqdn "$ALERTMANAGER_FQDN" "$ALERTMANAGER_PATH" monitoring)"
 
     GRAFANA_INGRESS_ENABLE="${GRAFANA_INGRESS_ENABLE:-true}"
     GRAFANA_PATH="${GRAFANA_PATH:-grafana}"
-    GRAFANA_FQDN="$(get_app_ingress_fqdn "$GRAFANA_FQDN" "$GRAFANA_PATH" "$appGroupSegment")"
+    GRAFANA_FQDN="$(get_app_ingress_fqdn "$GRAFANA_FQDN" "$GRAFANA_PATH" monitoring)"
 
     PROMETHEUS_INGRESS_ENABLE="${PROMETHEUS_INGRESS_ENABLE:-false}"
     PROMETHEUS_PATH="${PROMETHEUS_PATH:-prometheus}"
-    PROMETHEUS_FQDN="$(get_app_ingress_fqdn "$PROMETHEUS_FQDN" "$PROMETHEUS_PATH" "$appGroupSegment")"
+    PROMETHEUS_FQDN="$(get_app_ingress_fqdn "$PROMETHEUS_FQDN" "$PROMETHEUS_PATH" monitoring)"
 
     log_debug "ALERTMANAGER_INGRESS_ENABLE [$ALERTMANAGER_INGRESS_ENABLE] ALERTMANAGER_FQDN [$ALERTMANAGER_FQDN] ALERTMANAGER_PATH [$ALERTMANAGER_PATH]"
     log_debug "GRAFANA_INGRESS_ENABLE      [$GRAFANA_INGRESS_ENABLE]      GRAFANA_FQDN      [$GRAFANA_FQDN]      GRAFANA_PATH      [$GRAFANA_PATH]"
