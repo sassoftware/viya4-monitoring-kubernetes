@@ -57,12 +57,7 @@ if [ "$AUTOGENERATE_INGRESS" == "true" ] && [ "$OPENSEARCH_INGRESS_ENABLE" = "tr
     ROUTING="${ROUTING:-host}"
 
     targetPath="${OPENSEARCH_PATH:-search}"
-    # Gateway API's ListenerSet needs a namespace segment in the default
-    # host-based FQDN (see get_app_ingress_fqdn); other ingress types are
-    # unaffected (appGroupSegment stays empty).
-    appGroupSegment=""
-    [ "$INGRESS_TYPE" == "gateway-api" ] && appGroupSegment="logging"
-    targetFqdn="$(get_app_ingress_fqdn "$OPENSEARCH_FQDN" "$targetPath" "$appGroupSegment")"
+    targetFqdn="$(get_app_ingress_fqdn "$OPENSEARCH_FQDN" "$targetPath" logging)"
 
     log_debug "INGRESS_TYPE [$INGRESS_TYPE] OPENSEARCH_INGRESS_ENABLE [$OPENSEARCH_INGRESS_ENABLE] OPENSEARCH_FQDN [$targetFqdn] OPENSEARCH_PATH [$targetPath]"
     export OPENSEARCH_INGRESS_ENABLE targetFqdn targetPath
