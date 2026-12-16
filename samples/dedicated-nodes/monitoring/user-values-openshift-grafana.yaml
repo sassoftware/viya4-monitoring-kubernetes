@@ -25,7 +25,7 @@ affinity:
         - key: workload.sas.com/class
           operator: In
           values:
-          - v4m
+          - "v4m"
     - weight: 50
       preference:
         matchExpressions:

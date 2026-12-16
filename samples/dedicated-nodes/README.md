@@ -14,9 +14,11 @@ and `stateful` node pools.
 
 This sample presents a third option: directing one, some, or all of the
 components to nodes that you choose. It is separate from, and is not used
-with, the SAS Viya workload node placement strategy. The sample treats all of
-the SAS Viya node pools (`cas`, `compute`, `connect`, `stateful`, and
-`stateless`) as unsuitable for the components.
+with, the SAS Viya workload node placement strategy. The sample also directs
+the components away from the SAS Viya node pools (`cas`, `compute`, `connect`,
+`stateful`, and `stateless`). This is a preference, not a requirement: if the
+dedicated nodes cannot accept a pod, the pod can still run on a SAS Viya node
+that does not have a taint. See [Notes](#notes).
 
 The sample uses the value `v4m` to identify the dedicated nodes. This value is
 only an example. It has no special meaning to SAS Viya Monitoring for
@@ -39,8 +41,15 @@ corresponding files in your `USER_DIR` directory.
 
 Add a label and a taint to each node that you want the components to run on.
 The label enables the components to find the nodes. The taint prevents other
-pods from being scheduled on the nodes. These commands use the example value
-`v4m`:
+pods from being scheduled on the nodes, with two exceptions:
+
+* Pods that tolerate the taint can still run on the nodes. These include pods
+  that tolerate all taints, such as Node Exporter, the Fluent Bit pods that
+  collect log messages, and many Kubernetes system pods.
+* Pods that are already running on the nodes when you add the taint are not
+  removed.
+
+These commands use the example value `v4m`:
 
 ```bash
 kubectl label nodes <node-name> workload.sas.com/class=v4m
@@ -66,6 +75,10 @@ You can replace `v4m` with any valid Kubernetes label value, such as
 * the `value` field in each `tolerations` stanza that you copy
 * the `In` expression in each `affinity` stanza that you copy (`nodeAffinity`
   for OpenSearch)
+
+Keep the quotation marks around the value in the `tolerations` and `affinity`
+stanzas (for example, `"v4m"`). Without them, a numeric value such as `123` is
+read as a number rather than a string, and Kubernetes rejects it.
 
 Do not use a value that SAS Viya uses for its own node pools, such as
 `stateless` or `stateful`.
