@@ -17,9 +17,3 @@
 # override them. Do not set ingress, routePrefix, externalUrl, grafana.ini
 # server or storageClassName keys here unless you want to override the
 # auto-generated values.
-
-grafana:
-  # Disable default configuration of NodePort
-  service:
-    type: ClusterIP
-    nodePort: null
