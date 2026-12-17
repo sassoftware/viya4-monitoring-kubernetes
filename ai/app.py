@@ -5,6 +5,7 @@ Exposes a small set of Prometheus-backed tools that an AI assistant can
 call to answer common SAS Viya operational questions.
 """
  
+import json
 import math
 import os
 import re
@@ -834,6 +835,16 @@ def search_logs(
             # without the aggregation before giving up.
             body.pop("aggs", None)
             resp = _search(body)
+        if resp.status_code == 401:
+            return {
+                "error": "OpenSearch rejected this server's credentials (HTTP 401).",
+                "hint": (
+                    "The password this server holds is not the logging stack's current one. The "
+                    "query is fine and retrying will not help. Fix: an administrator runs "
+                    "monitoring/bin/deploy_ai_chatbot.sh --provision-only. Until then, use "
+                    "get_pod_logs with problems_only=true on the relevant pods."
+                ),
+            }
         if resp.status_code >= 400:
             return {
                 "error": f"OpenSearch rejected the query (HTTP {resp.status_code}): {resp.text[:400]}",
@@ -1105,14 +1116,54 @@ def _k8s_events(namespace: str, kind: str, name: str = ""):
     ], None
 
 
-@mcp.tool()
-def get_pod_logs(namespace: str, pod: str, container: str = "", lines: int = 40, previous: bool = False) -> dict:
-    """Tail a pod's container logs directly from Kubernetes (like kubectl logs).
+_PROBLEM_SCAN_LINES = 5000
+_PROBLEM_LEVELS = {"warn", "warning", "error", "severe", "fatal", "critical", "panic"}
+# Unstructured lines: level words, key=value levels, klog prefixes, stack traces.
+_PROBLEM_TEXT_RE = re.compile(
+    r"\b(WARN|WARNING|ERROR|SEVERE|FATAL|CRITICAL|PANIC)\b|level=\"?(warn|error|fatal|panic)"
+    r"|^[WEF]\d{4} |Exception\b|Traceback|^panic:"
+)
 
-    Use for the CURRENT raw output of one specific pod — including crashed
-    containers: previous=true reads the pre-crash instance, which is the key
-    evidence for CrashLoopBackOff. For searching across many pods, by log
-    level, or over history, use search_logs (the indexed log store) instead.
+
+def _parse_log_line(line: str) -> tuple:
+    """Split a timestamped container log line into (time, text, is_problem).
+
+    SAS Viya services log JSON whose envelope would use up the line limit before
+    the message, so keep only the level, message key, message and any error.
+    """
+    stamp, _, text = line.partition(" ")
+    stamp = stamp[:19] + "Z"
+    try:
+        entry = json.loads(text) if text.startswith("{") else None
+    except ValueError:
+        entry = None
+    if not isinstance(entry, dict):
+        return stamp, text, bool(_PROBLEM_TEXT_RE.search(text))
+
+    level = str(entry.get("level") or "")
+    message = entry.get("message") or entry.get("msg") or entry.get("messageParameters")
+    if not message:
+        return stamp, text, level.lower() in _PROBLEM_LEVELS
+    parts = [level.upper(), entry.get("messageKey"), message]
+    parts += [entry.get(k) for k in ("error", "exception", "stack_trace")]
+    return stamp, " ".join(str(p) for p in parts if p), level.lower() in _PROBLEM_LEVELS
+
+
+@mcp.tool()
+def get_pod_logs(
+    namespace: str,
+    pod: str,
+    container: str = "",
+    lines: int = 40,
+    previous: bool = False,
+    problems_only: bool = False,
+) -> dict:
+    """Read one pod's container logs directly from Kubernetes (like kubectl logs).
+
+    problems_only=true scans the last 5000 lines and returns just the warnings
+    and errors; previous=true reads the pre-crash instance (key evidence for
+    CrashLoopBackOff). Needs no log store, so it works when search_logs does
+    not. For many pods or long history, use search_logs.
 
     Args:
         namespace: The pod's namespace.
@@ -1121,6 +1172,7 @@ def get_pod_logs(namespace: str, pod: str, container: str = "", lines: int = 40,
             (describe_pod shows the containers).
         lines: How many trailing lines (default 40, max 60).
         previous: true to read the previous (crashed) container instance.
+        problems_only: true to return only warning and error lines.
     """
     if not _NAMESPACE_RE.fullmatch(namespace):
         return {"error": f"'{namespace}' is not a valid namespace name."}
@@ -1129,7 +1181,8 @@ def get_pod_logs(namespace: str, pod: str, container: str = "", lines: int = 40,
     if container and not _NAMESPACE_RE.fullmatch(container):
         return {"error": f"'{container}' is not a valid container name."}
 
-    params = {"tailLines": max(1, min(int(lines), 60)), "timestamps": "true"}
+    wanted = max(1, min(int(lines), 60))
+    params = {"tailLines": _PROBLEM_SCAN_LINES if problems_only else wanted, "timestamps": "true"}
     if container:
         params["container"] = container
     if previous:
@@ -1146,9 +1199,13 @@ def get_pod_logs(namespace: str, pod: str, container: str = "", lines: int = 40,
         }
 
     # Keep the newest lines that fit the client's per-result budget.
-    tail = [line[:200] for line in resp.text.splitlines()]
+    parsed = [_parse_log_line(line) for line in resp.text.splitlines()]
+    matching = [p for p in parsed if p[2]] if problems_only else parsed
     kept, used = [], 0
-    for line in reversed(tail):
+    for stamp, text, _ in reversed(matching[-wanted:]):
+        line = f"{stamp} {text}"
+        if len(line) > 300:
+            line = line[:297] + "..."
         if used + len(line) > 2000:
             break
         kept.append(line)
@@ -1160,6 +1217,10 @@ def get_pod_logs(namespace: str, pod: str, container: str = "", lines: int = 40,
         "pod": pod,
         "container": container or "(single/default container)",
         "previous_instance": previous,
+        # What was read, so "no errors" is never claimed beyond what was searched.
+        "lines_read": len(parsed),
+        "read_from": parsed[0][0] if parsed else None,
+        **({"problem_lines_found": len(matching)} if problems_only else {}),
         "lines_returned": len(kept),
         "log_tail": kept,
     }

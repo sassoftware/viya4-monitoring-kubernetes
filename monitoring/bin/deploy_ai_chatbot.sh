@@ -121,22 +121,31 @@ else
 fi
 originSnippet="https://grafana.$BASE_DOMAIN" yq -i '(.spec.template.spec.containers[0].env[] | select(.name=="ALLOWED_ORIGIN")).value = env(originSnippet)' "$mcpDefFile"
 
-# search_logs authenticates to the logging stack's OpenSearch. Follow that
-# stack's own convention: ES_ADMIN_PASSWD when set (user.env/exported),
-# otherwise read the logging namespace's internal-user-admin secret directly.
+# search_logs authenticates to the logging stack's OpenSearch. The logging
+# namespace's internal-user-admin secret holds the password actually in use:
+# the logging stack ignores ES_ADMIN_PASSWD once that secret exists, and
+# change_internal_password.sh updates the secret only. So ES_ADMIN_PASSWD is
+# just the fallback for when the secret can't be found.
 # The password reaches the pod via a Secret, not a plain value in the manifest.
 LOG_NS="${LOG_NS:-logging}"
-esPasswd="${ES_ADMIN_PASSWD:-$(kubectl -n "$LOG_NS" get secret internal-user-admin -o=jsonpath="{.data.password}" --ignore-not-found | base64 --decode)}"
+esPasswd="$(kubectl -n "$LOG_NS" get secret internal-user-admin -o=jsonpath="{.data.password}" --ignore-not-found | base64 --decode)"
+esPasswd="${esPasswd:-$ES_ADMIN_PASSWD}"
 if [ -n "$esPasswd" ]; then
     kubectl create secret generic v4m-mcp-opensearch \
         -n "$MON_NS" \
         --from-literal=password="$esPasswd" \
         --dry-run=client -o yaml | kubectl apply -f -
     yq -i '(.spec.template.spec.containers[0].env[] | select(.name=="OPENSEARCH_PASSWORD")) |= (del(.value) | .valueFrom.secretKeyRef.name = "v4m-mcp-opensearch" | .valueFrom.secretKeyRef.key = "password")' "$mcpDefFile"
+    # A running pod never sees a changed secret through an env var. Putting the
+    # secret's resourceVersion in the pod template restarts the pod when, and
+    # only when, the password changed.
+    secretVersion="$(kubectl -n "$MON_NS" get secret v4m-mcp-opensearch -o=jsonpath="{.metadata.resourceVersion}")"
+    versionSnippet="$secretVersion" yq -i '.spec.template.metadata.annotations."v4m-mcp-opensearch-secret-version" = strenv(versionSnippet)' "$mcpDefFile"
 else
-    log_warn "No OpenSearch admin password available (ES_ADMIN_PASSWD unset and no internal-user-admin"
-    log_warn "secret in [$LOG_NS]); the search_logs tool will use the manifest default and may fail to"
-    log_warn "authenticate. Harmless if the logging stack is not deployed."
+    log_warn "No OpenSearch admin password available (no internal-user-admin secret in [$LOG_NS] and"
+    log_warn "ES_ADMIN_PASSWD unset), so the chatbot's log search will fail to authenticate (HTTP 401)."
+    log_warn "If you deploy the logging stack later, run this afterwards to pick up the password:"
+    log_warn "  monitoring/bin/deploy_ai_chatbot.sh --provision-only"
 fi
 if [ -n "$OPENSEARCH_URL" ]; then
     urlSnippet="$OPENSEARCH_URL" yq -i '(.spec.template.spec.containers[0].env[] | select(.name=="OPENSEARCH_URL")).value = env(urlSnippet)' "$mcpDefFile"

@@ -194,4 +194,5 @@ unless you set `MON_DELETE_PVCS_ON_REMOVE=true`.
 | `v4m-mcp-server` is in `ImagePullBackOff` | `V4M_MCP_IMAGE_PULL_SECRET` is not set or is wrong. Set it and redeploy. |
 | The deploy fails with *AZURE_OPENAI_... must all be set* | One of the three `AZURE_OPENAI_*` variables is empty. |
 | The chatbot answers, but no tools are used | The browser can't reach the MCP servers. Open `https://v4m-mcp.<BASE_DOMAIN>/mcp` in a browser to check for certificate errors. |
+| Log search fails with HTTP 401 | The agent's copy of the OpenSearch `admin` password is out of date, or the logging stack was deployed after the agent. Run `monitoring/bin/deploy_ai_chatbot.sh --provision-only`. Do this again whenever the `admin` password changes. |
 | *No healthy upstream* from an MCP hostname | The MCP server pod isn't ready. Check `kubectl describe pod` and the pod logs. |
