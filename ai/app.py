@@ -1079,6 +1079,32 @@ def _k8s_get(path: str, params: dict = None):
         return None, str(exc)
 
 
+def _k8s_events(namespace: str, kind: str, name: str = ""):
+    """Events for one object, or for every object of a kind; (events, error).
+
+    Warnings first (they carry the failure reasons), newest first within each.
+    """
+    selector = f"involvedObject.kind={kind}"
+    if name:
+        selector = f"involvedObject.name={name}," + selector
+    resp, err = _k8s_get(f"/api/v1/namespaces/{namespace}/events", params={"fieldSelector": selector})
+    if err:
+        return [], err
+    items = resp.json().get("items", [])
+    items.sort(key=lambda e: e.get("lastTimestamp") or e.get("eventTime") or "", reverse=True)
+    items.sort(key=lambda e: 0 if e.get("type") == "Warning" else 1)
+    return [
+        {
+            "object": (e.get("involvedObject") or {}).get("name") or "",
+            "type": e.get("type"),
+            "reason": e.get("reason"),
+            "count": e.get("count"),
+            "message": (e.get("message") or "")[:220],
+        }
+        for e in items
+    ], None
+
+
 @mcp.tool()
 def get_pod_logs(namespace: str, pod: str, container: str = "", lines: int = 40, previous: bool = False) -> dict:
     """Tail a pod's container logs directly from Kubernetes (like kubectl logs).
@@ -1239,28 +1265,11 @@ def describe_pod(namespace: str, pod: str) -> dict:
 
     # Kubernetes Events carry the exact failure messages metrics don't
     # (e.g. FailedScheduling: "0/11 nodes are available: insufficient memory").
-    resp, err = _k8s_get(
-        f"/api/v1/namespaces/{namespace}/events",
-        params={"fieldSelector": f"involvedObject.name={pod},involvedObject.kind=Pod"},
-    )
+    events, err = _k8s_events(namespace, "Pod", pod)
     if err:
         out["events"] = f"unavailable: {err}"
     else:
-        items = resp.json().get("items", [])
-        items.sort(
-            key=lambda e: e.get("lastTimestamp") or e.get("eventTime") or "", reverse=True
-        )
-        # Warnings first — they carry the failure reasons.
-        items.sort(key=lambda e: 0 if e.get("type") == "Warning" else 1)
-        out["events"] = [
-            {
-                "type": e.get("type"),
-                "reason": e.get("reason"),
-                "count": e.get("count"),
-                "message": (e.get("message") or "")[:220],
-            }
-            for e in items[:8]
-        ]
+        out["events"] = [{k: v for k, v in e.items() if k != "object"} for e in events[:8]]
 
     requests = _q(f"sum by (resource) (kube_pod_container_resource_requests{sel})")
     out["resource_requests"] = {
@@ -1290,6 +1299,344 @@ def describe_pod(namespace: str, pod: str) -> dict:
         )
     out["diagnosis_hints"] = hints
     return out
+
+
+# Per kind: the metric-name label, and the kube-state-metrics series holding the
+# desired and ready counts. Desired comes from the controller's spec, so it is
+# there even when the workload has no pods.
+_WORKLOAD_KINDS = {
+    "Deployment": (
+        "deployment", "kube_deployment_spec_replicas", "kube_deployment_status_replicas_available",
+    ),
+    "StatefulSet": (
+        "statefulset", "kube_statefulset_replicas", "kube_statefulset_status_replicas_ready",
+    ),
+    "DaemonSet": (
+        "daemonset", "kube_daemonset_status_desired_number_scheduled", "kube_daemonset_status_number_ready",
+    ),
+}
+
+_IMAGE_REASONS = {"ImagePullBackOff", "ErrImagePull", "InvalidImageName", "ErrImageNeverPull"}
+_CONFIG_REASONS = {"CreateContainerConfigError", "CreateContainerError", "RunContainerError"}
+
+
+def _scalar(query: str):
+    """Largest sample of an instant query, or None when it returns no data."""
+    result = prom.custom_query(query=query)
+    return max((_safe_float(r["value"][1]) for r in result), default=None)
+
+
+def _try_scalar(query: str):
+    """_scalar for supporting detail: a failed query reads as no data."""
+    try:
+        return _scalar(query)
+    except Exception:
+        return None
+
+
+def _try_query(query: str) -> list:
+    try:
+        return prom.custom_query(query=query)
+    except Exception:
+        return []
+
+
+def _diagnose_zero(namespace: str, name: str, kind: str, sel: str) -> dict:
+    """Verdict for a Deployment/StatefulSet whose spec asks for 0 replicas."""
+    label, desired_metric, _ = _WORKLOAD_KINDS[kind]
+    out = {
+        "verdict": "SCALED_TO_ZERO",
+        "root_cause": (
+            f"{kind} {name} has a desired replica count of 0, so Kubernetes is not "
+            "supposed to run any pods for it. It is switched off, not failing."
+        ),
+        "explains_failure": True,
+    }
+
+    # The last non-zero count, and when it ended: Events expire after about an
+    # hour, but Prometheus keeps the history.
+    last_up = _try_scalar(f"max_over_time(timestamp({desired_metric}{sel} > 0)[7d:5m])")
+    previous = _try_scalar(f"{desired_metric}{sel} @ {last_up:.0f}") if last_up else None
+    if previous:
+        ago = duration_seconds(max(0, int(time.time() - last_up)))
+        out["scaled_down"] = f"about {ago} ago, from {int(previous)} replica(s)"
+    else:
+        out["scaled_down"] = "no non-zero count in the last 7 days of metrics"
+
+    # One workload at 0 is a targeted change; most of them at 0 means the whole
+    # environment was stopped, which has a different fix.
+    in_ns = f'{{namespace="{namespace}"}}'
+    total = int(_try_scalar(f"count({desired_metric}{in_ns})") or 0)
+    zeros = int(_try_scalar(f"count({desired_metric}{in_ns} == 0)") or 0)
+    out["also_at_zero"] = f"{zeros} of {total} {kind}s in {namespace} are at 0, including this one"
+    if total >= 5 and zeros / total >= 0.5:
+        out["fix"] = (
+            "Most of the namespace is scaled to 0, so the environment was probably stopped as a "
+            "whole. Start it with the SAS Viya start procedure instead of scaling one workload."
+        )
+    else:
+        count = int(previous) if previous else "<intended-count>"
+        out["fix"] = f"kubectl -n {namespace} scale {kind.lower()} {name} --replicas={count}"
+    out["not_known"] = (
+        "Who or what set it to 0. If a manifest or operator sets it, scaling by hand will be reverted."
+    )
+    return out
+
+
+def _diagnose_pods(namespace: str, name: str, kind: str) -> dict:
+    """Verdict for a workload that wants more pods than it has ready."""
+    # A Deployment owns pods through ReplicaSets named <deployment>-<hash>.
+    owner = (
+        f'owner_kind="ReplicaSet",owner_name=~"{name}-[a-z0-9]+"'
+        if kind == "Deployment"
+        else f'owner_kind="{kind}",owner_name="{name}"'
+    )
+    owned = _try_query(f'kube_pod_owner{{namespace="{namespace}",{owner}}}')
+    pods = sorted({r["metric"].get("pod") for r in owned if r["metric"].get("pod")})[:20]
+
+    if not pods:
+        # The controller reports why it cannot create pods on itself or its ReplicaSet.
+        items, err = _k8s_events(namespace, "ReplicaSet" if kind == "Deployment" else kind)
+        failed = [
+            e for e in items
+            if e["reason"] == "FailedCreate"
+            and (e["object"] == name or re.fullmatch(re.escape(name) + r"-[a-z0-9]+", e["object"]))
+        ]
+        out = {
+            "verdict": "PODS_NOT_CREATED",
+            "root_cause": (
+                f"Kubernetes cannot create the pods: {failed[0]['message']}" if failed
+                else "Pods are wanted but none exist, and no event says why."
+            ),
+            "explains_failure": bool(failed),
+        }
+        if not failed:
+            out["next_check"] = (
+                f"Run kubectl -n {namespace} describe {kind.lower()} {name}; usual causes are a "
+                "resource quota, an admission webhook or a missing ServiceAccount."
+            )
+        if err:
+            out["events_unavailable"] = err
+        return out
+
+    sel = f'{{namespace="{namespace}",pod=~"{"|".join(pods)}"}}'
+    waiting = [
+        (r["metric"].get("pod"), r["metric"].get("container"), r["metric"].get("reason"))
+        for metric in (
+            "kube_pod_container_status_waiting_reason",
+            "kube_pod_init_container_status_waiting_reason",
+        )
+        for r in _try_query(f"{metric}{sel} == 1")
+    ]
+    oom = {
+        (r["metric"].get("pod"), r["metric"].get("container"))
+        for r in _try_query(f"kube_pod_container_status_last_terminated_reason{sel} == 1")
+        if r["metric"].get("reason") == "OOMKilled"
+    }
+    unscheduled = [
+        r["metric"].get("pod")
+        for r in _try_query(f'kube_pod_status_scheduled{sel[:-1]},condition="false"}} == 1')
+    ]
+
+    def _event_text(pod: str) -> str:
+        items, _ = _k8s_events(namespace, "Pod", pod)
+        return next((e["message"] for e in items if e["type"] == "Warning"), "")
+
+    def _first(reasons: set):
+        return next((w for w in waiting if w[2] in reasons), None)
+
+    hit = _first(_IMAGE_REASONS)
+    if hit:
+        pod, container, reason = hit
+        return {
+            "verdict": "IMAGE_PULL_FAILED",
+            "root_cause": f"The image for container {container} cannot be pulled ({reason}).",
+            "explains_failure": True,
+            "pod": pod,
+            "event": _event_text(pod),
+        }
+    hit = _first(_CONFIG_REASONS)
+    if hit:
+        pod, container, reason = hit
+        return {
+            "verdict": "CONTAINER_CONFIG_ERROR",
+            "root_cause": (
+                f"Container {container} cannot be started ({reason}), often because a referenced "
+                "ConfigMap or Secret is missing."
+            ),
+            "explains_failure": True,
+            "pod": pod,
+            "event": _event_text(pod),
+        }
+    hit = _first({"CrashLoopBackOff"})
+    if hit:
+        pod, container, _ = hit
+        if (pod, container) in oom:
+            return {
+                "verdict": "OOM_KILLED",
+                "root_cause": f"Container {container} keeps being killed for exceeding its memory limit.",
+                "explains_failure": True,
+                "pod": pod,
+            }
+        return {
+            "verdict": "CRASH_LOOPING",
+            "root_cause": f"Container {container} starts and then exits repeatedly; its log says why.",
+            "explains_failure": False,
+            "pod": pod,
+            "next_check": f"get_pod_logs(pod={pod}, container={container}, previous=true)",
+        }
+    if unscheduled:
+        return {
+            "verdict": "UNSCHEDULABLE",
+            "root_cause": "The scheduler cannot place the pod on any node.",
+            "explains_failure": True,
+            "pod": unscheduled[0],
+            "event": _event_text(unscheduled[0]),
+        }
+
+    ready = {
+        r["metric"].get("pod")
+        for r in _try_query(f'kube_pod_status_ready{sel[:-1]},condition="true"}} == 1')
+    }
+    pod = next((p for p in pods if p not in ready), pods[0])
+    return {
+        "verdict": "NOT_READY",
+        "root_cause": "Pods exist but are not ready: still starting, or failing their readiness probe.",
+        "explains_failure": False,
+        "pod": pod,
+        "event": _event_text(pod),
+        "next_check": f"get_pod_logs(pod={pod})",
+    }
+
+
+@mcp.tool()
+def describe_workload(namespace: str, name: str) -> dict:
+    """Why isn't workload X running? CALL FIRST when the user names a Deployment,
+    StatefulSet or DaemonSet ("why is sas-launcher not working"). Returns a
+    computed verdict and root cause from desired vs ready replicas, including
+    scaled to 0, which list_pods and describe_pod cannot show (no pods exist).
+
+    When explains_failure is true the root cause is established: report it and
+    stop. When false, run next_check.
+
+    Args:
+        namespace: The workload's namespace.
+        name: The workload name, e.g. 'sas-launcher' (not a pod name).
+    """
+    # The client truncates results, so the verdict must stay first in the output.
+    if not _NAMESPACE_RE.fullmatch(namespace):
+        return {"error": f"'{namespace}' is not a valid namespace name."}
+    name = re.sub(r"[\s_]+", "-", name.strip().lower().rsplit("/", 1)[-1])
+    if not _POD_NAME_RE.fullmatch(name):
+        return {"error": f"'{name}' is not a valid workload name."}
+
+    try:
+        for kind, (label, desired_metric, ready_metric) in _WORKLOAD_KINDS.items():
+            sel = f'{{namespace="{namespace}",{label}="{name}"}}'
+            desired = _scalar(desired_metric + sel)
+            if desired is not None:
+                break
+        else:
+            return _workload_not_found(namespace, name)
+        ready = _scalar(ready_metric + sel)
+    except Exception as exc:
+        return {"error": f"Query failed: {exc}"}
+
+    desired = int(desired)
+    updated = paused = None
+    if kind == "Deployment":
+        updated = _try_scalar("kube_deployment_status_replicas_updated" + sel)
+        paused = bool(_try_scalar("kube_deployment_spec_paused" + sel))
+
+    if desired == 0 and kind == "DaemonSet":
+        verdict = {
+            "verdict": "NO_MATCHING_NODES",
+            "root_cause": f"No node matches DaemonSet {name}'s node selector and tolerations, so it runs nowhere.",
+            "explains_failure": True,
+        }
+    elif desired == 0:
+        verdict = _diagnose_zero(namespace, name, kind, sel)
+    elif ready is None:
+        verdict = {
+            "verdict": "UNKNOWN",
+            "root_cause": "The ready count is missing from the metrics, so the state cannot be judged.",
+            "explains_failure": False,
+            "next_check": "list_failing_targets (is kube-state-metrics being scraped?)",
+        }
+    elif ready < desired:
+        verdict = _diagnose_pods(namespace, name, kind)
+    elif updated is not None and updated < desired:
+        verdict = {
+            "verdict": "ROLLOUT_PAUSED" if paused else "ROLLOUT_INCOMPLETE",
+            "root_cause": (
+                f"Only {int(updated)} of {desired} replicas run the latest version"
+                + (" because the Deployment is paused." if paused else "; the rollout has not finished.")
+            ),
+            "explains_failure": bool(paused),
+        }
+        if not paused:
+            verdict["next_check"] = f"recent_changes(namespace={namespace})"
+    else:
+        verdict = {
+            "verdict": "ALL_READY",
+            "root_cause": "None at this level: every desired pod is ready, so any fault is inside the application.",
+            "explains_failure": False,
+            "next_check": f"search_logs for {name} errors",
+        }
+
+    out = {**verdict, "namespace": namespace, "workload": f"{kind}/{name}", "desired": desired}
+    if ready is not None:
+        out["ready"] = int(ready)
+    if paused:
+        out["paused"] = True
+
+    hpa_target = f'{{namespace="{namespace}",scaletargetref_kind="{kind}",scaletargetref_name="{name}"}}'
+    hpa = _try_query("kube_horizontalpodautoscaler_info" + hpa_target)
+    if hpa:
+        hpa_name = hpa[0]["metric"].get("horizontalpodautoscaler")
+        hpa_sel = f'{{namespace="{namespace}",horizontalpodautoscaler="{hpa_name}"}}'
+        low = _try_scalar("kube_horizontalpodautoscaler_spec_min_replicas" + hpa_sel)
+        high = _try_scalar("kube_horizontalpodautoscaler_spec_max_replicas" + hpa_sel)
+        if low is not None and high is not None:
+            out["autoscaler"] = f"{hpa_name}: min {int(low)}, max {int(high)}"
+            if desired == 0:
+                out["autoscaler"] += " (does nothing while desired is 0)"
+
+    events, err = _k8s_events(namespace, kind, name)
+    if err:
+        out["events"] = f"unavailable: {err}"
+    elif events:
+        out["events"] = [f"{e['reason']}: {e['message']}" for e in events[:3]]
+    return {k: v for k, v in out.items() if v != ""}
+
+
+def _workload_not_found(namespace: str, name: str) -> dict:
+    """Separate a wrong name from a namespace that has no workload metrics at all."""
+    known, similar = 0, []
+    term = name.removeprefix("sas-")
+    for kind, (label, desired_metric, _) in _WORKLOAD_KINDS.items():
+        for r in prom.custom_query(query=f'{desired_metric}{{namespace="{namespace}"}}'):
+            known += 1
+            other = r["metric"].get(label) or ""
+            if term in other:
+                similar.append(f"{kind}/{other} (desired {int(_safe_float(r['value'][1]))})")
+    if not known:
+        return {
+            "verdict": "UNKNOWN",
+            "root_cause": (
+                f"No workload metrics exist for namespace {namespace}: the namespace is wrong, or "
+                "kube-state-metrics is not being scraped."
+            ),
+            "explains_failure": False,
+            "next_check": "list_viya_namespaces, then list_failing_targets",
+        }
+    return {
+        "verdict": "NOT_FOUND",
+        "root_cause": f"No Deployment, StatefulSet or DaemonSet named {name} exists in {namespace}.",
+        "explains_failure": not similar,
+        "similar_workloads": sorted(similar)[:10],
+        **({"next_check": "describe_workload with the matching name"} if similar else {}),
+    }
 
 
 # Tool 3: search_docs (RAG as a tool)

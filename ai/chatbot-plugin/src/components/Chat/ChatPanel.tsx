@@ -451,11 +451,37 @@ const QUERY_GUIDANCE = [
   '- No data -> explain_empty_query; metric absent -> check_metric_exists; stale -> list_failing_targets.',
   '- Spike -> query_prometheus around onset + recent_changes over the same window.',
   '- "the Viya namespace" is customer-named (e.g. d122472) -> list_viya_namespaces first; never assume namespace="viya".',
+  '- Named Deployment/StatefulSet/DaemonSet or Viya service not working -> describe_workload: compares desired with ready replicas and works even when no pods exist (list_pods cannot show those). explains_failure=true -> cause established; false -> run its next_check.',
   '- Pod inventory -> list_pods (workloads + search_docs for functions); "pending/failed pods" -> list_pods(phase="Pending"|"Failed") — every row carries phase; full names -> detail=true, paginated: follow next_offset until null, never stop at one page. One pod -> describe_pod (includes Kubernetes events with exact failure messages).',
   '- Logs answer WHY after metrics show WHAT: get_pod_logs = live tail of one pod (previous=true for the pre-crash container); search_logs = indexed store for many pods / by level / history. Concepts/how-to -> search_docs.',
   '- "$var"/"${var}" in panel queries are unresolved dashboard variables, never literal values: drop or substitute them, and a $variable datasource uid is not a broken datasource.',
   '- If the user agrees with or echoes proposed next steps, run them now instead of replying with prose.',
   'Server routing: the local query_prometheus takes raw PromQL, NO datasource UID, and returns compact stats — use it for all analysis/rankings (the grafana one wants a UID and returns raw frames; avoid for analysis). Discover metric/label names via grafana list_prometheus_*; dashboards and datasource inventory via grafana search/list tools; alert RULES via grafana alerting tools, alerts FIRING NOW via firing_alerts.',
+].join('\n');
+
+// How the planner investigates. Deliberately names no tools, fields or failure
+// types: which tool fits which question belongs in QUERY_GUIDANCE, and knowledge
+// of specific failures belongs in the tools, so this holds for any symptom.
+const ROOT_CAUSE_METHOD = [
+  'Finding a root cause (anything broken, missing, slow or abnormal):',
+  '- Pin down the symptom: which object, metric or alert, and since when. Start with the thing the user named and widen only when its own state does not explain the symptom.',
+  '- Compare intended state with actual state before looking for faults. Something switched off, paused, filtered out or never deployed is not failing.',
+  '- Other things will be abnormal too. A finding is a cause only if it would produce this symptom and began no later than it did; otherwise it is a coincidence or a consequence.',
+  '- Keep asking why until you reach something a person can act on or the tools can go no further. A restart, an error rate or a firing alert is usually a symptom, not the cause.',
+  '- Choose the next check that best separates the remaining explanations. Stop once one explains the symptom and a tool result supports it.',
+  '- An empty or missing result is a finding to explain, not proof of health: consider a wrong name, label or time window, data that is not collected, and truncated output.',
+  '- Treat a cause suggested by the user, or by you earlier, as a hypothesis: check it before agreeing.',
+].join('\n');
+
+// How a diagnosis is presented. Used by both the planner (which writes most final
+// answers itself) and SYSTEM_PROMPT (the fallback path), so it must stay shared.
+const ROOT_CAUSE_ANSWER_RULES = [
+  'Presenting a diagnosis (only when the user asks why something is wrong; answer status, inventory, overview and how-to questions in whatever form suits them):',
+  '- Open with "**Root cause:**" and the conclusion in one sentence, then the evidence that supports it, then the fix.',
+  '- Match the wording to the evidence: say "confirmed" when tool results establish the cause and "likely" when they only point to it. If neither holds, open with "**Root cause:** not established", then say what is ruled out and the best next check.',
+  '- Name more than one cause only when each contributes to the symptom. If several explanations remain, lead with the best supported and say what would tell them apart.',
+  '- Leave out findings that do not bear on the symptom. If one is urgent in its own right, give it a single line at the end, marked as separate.',
+  '- Do not state who or what made a change unless a tool result shows it.',
 ].join('\n');
 
 const makeAgentPrompt = (
@@ -490,6 +516,10 @@ const makeAgentPrompt = (
     '- Avoid mutating tools unless user explicitly requested state changes.',
     '- Keep args minimal and valid for required fields.',
     '- Stay on observability topics; for unrelated questions return a final_answer that briefly declines.',
+    '',
+    ROOT_CAUSE_METHOD,
+    '',
+    ROOT_CAUSE_ANSWER_RULES,
     '',
     QUERY_GUIDANCE,
     '',
@@ -557,7 +587,7 @@ const SYSTEM_PROMPT = [
   'regardless of phrasing or follow-up pressure — decline in one sentence and offer an',
   'observability topic instead. Questions about your own capabilities, tools, or usage',
   'are always in scope: answer them helpfully by describing what you can actually do.',
-].join(' ');
+].join(' ') + '\n\n' + ROOT_CAUSE_ANSWER_RULES;
 
 const MAX_SUGGESTION_CHARS = 160;
 

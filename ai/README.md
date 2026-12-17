@@ -15,6 +15,8 @@ and live data from your monitoring stack. **This preview is currently in an expe
   - PromQL queries, metric lookups, failing scrape targets, and help with
     queries that return no data
   - Recent changes (rollouts, restarts, events) in a namespace
+  - Root cause checks for a named Deployment, StatefulSet, or DaemonSet,
+    including ones scaled to 0 replicas
   - Pod listing, pod descriptions, and container logs (read-only access)
   - Log search in OpenSearch, if the V4M logging stack is deployed
   - Search of the V4M documentation, plus any PDFs you add (see
