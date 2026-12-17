@@ -1,11 +1,52 @@
 # SAS Viya Monitoring for Kubernetes
 ## Unreleased
+* **Overall**
+  * [CHANGE] Clarified the warning for backend TLS certificates predating SAN support: the failure
+it describes only applies to Gateway API's `BackendTLSPolicy`, not default Contour or ingress-nginx
+configurations, which don't validate backend certificates.
+ * [FEATURE] A new sample demonstrates how to direct one, some, or all of the metric-monitoring and log-monitoring 
+ components to specific Kubernetes nodes or node pools.
+
+## Version 1.2.58 (04DEC2026) 
+* **Tracing**
+> [!IMPORTANT]
+> * [BREAKING CHANGE] `monitoring/values-tempo.yaml` was updated for the Tempo 3.x configuration
+schema: `global_overrides` is now `overrides.defaults.ingestion`, `ingester.max_block_duration` moves
+under `liveStore`, and the `compactor` block was removed (retention is still enforced via the
+existing top-level `retention` setting). `ingester.flush_all_on_shutdown` and `ingester.lifecycler`
+have no `liveStore` equivalent and must simply be dropped. If you supply a custom Tempo values file
+(`TEMPO_USER_YAML`) that sets any of the legacy keys, those settings will silently no longer take
+effect; update them per the above.
+  * [UPGRADE] Tempo upgraded from 2.10.7 to 3.1.1
+  * [UPGRADE] Tempo Helm chart upgraded from 2.2.3 to 3.2.1
+  * [CHANGE] Removed the `searchEnabled` setting from `monitoring/values-tempo.yaml`; Tempo removed
+this flag and search has been enabled by default.
+* **Logging**
+  * [CHANGE] CPU resource requests for OpenSearch pods lowered to '500m' to ease intial
+pod scheduling.  This will not have any impact on performance unless the underlying
+Kubernetes nodes are subject to CPU contention.  If these pods are regularly throttled
+due to CPU contention for extended periods of time, you may want to revert to the
+original higher '1000m' (1 CPU) setting in your USER_DIR/logging/user-values-opensearch.yaml file.
+* **Metrics**
   * [FIX] Fixed an edge-case issue related to the TLS configuration of the
  Prometheus resource when upgrading a deployment originally deployed with
  very early versions of Helm 3 (prior to Helm 3.6.3) with Helm 4.
-  * [FEATURE] A new sample demonstrates how to direct one, some, or all of the metric-monitoring and log-monitoring 
- components to specific Kubernetes nodes or node pools.
- 
+  * [UPGRADE] Kube-Prometheus Stack Helm chart has been upgraded from 88.2.0 to 94.3.0
+  * [UPGRADE] Grafana Helm Chart (for OpenShift deployments) has been upgraded from 12.10.4 to 14.7.0
+  * [UPGRADE] Alertmanager has been upgraded from 0.33.1 to 0.35.1
+  * [UPGRADE] The Admission Webhook certificate generator (kube-webhook-certgen) has been upgraded from 1.8.2 to 1.11.1
+  * [UPGRADE] The config-reloader has been upgraded from 0.93.0 to 0.95.2
+  * [UPGRADE] Grafana has been upgraded from 13.0.3 to 13.3.2
+  * [UPGRADE] The k8s-sidecar has been upgraded from 2.10.1 to 2.14.3
+  * [UPGRADE] Kube-State-Metrics has been upgraded from 2.19.1 to 2.20.0
+  * [UPGRADE] Prometheus has been upgraded from 3.13.2 to 3.16.0
+  * [UPGRADE] Prometheus Operator has been upgraded from 0.93.0 to 0.95.2
+  * [UPGRADE] Prometheus Pushgateway Helm chart has been upgraded from 3.7.0 to 3.11.1
+  * [UPGRADE] Prometheus Pushgateway has been upgraded from 1.11.3 to 1.11.5
+  * [UPGRADE] Prometheus Node Exporter has been upgraded from 1.12.1 to 1.13.1
+  * [UPGRADE] Kube-rbac-proxy has been upgraded from 0.22.1 to 0.23.1
+  * [UPGRADE] OpenSearch Grafana datasource has been upgraded from 2.34.3 to 2.34.7
+
 ## Version 1.2.57 (19NOV2026)
 * **Overall**
   * [FEATURE] Support for the [Kubernetes Gateway API](https://gateway-api.sigs.k8s.io/) has been added.
