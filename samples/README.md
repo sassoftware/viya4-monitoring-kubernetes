@@ -52,6 +52,8 @@ These samples are provided:
 from SAS Viya components.
 * [cloudwatch](cloudwatch) - Enables Amazon CloudWatch to collect metrics from
   SAS Viya services.
+* [dedicated-nodes](dedicated-nodes) - Directs components to specific Kubernetes
+  nodes or node pools.
 * [external-alertmanager](external-alertmanager) - Configures a central
   external Alertmanager instance.
 * [generic-base](generic-base) - Provides a template `USER_DIR` containing a
