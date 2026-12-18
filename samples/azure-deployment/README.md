@@ -1,18 +1,43 @@
 # Deployment on Azure
 
-This sample shows the customizations that are necessary if you deploy
-on Microsoft Azure. The sample assumes that NGINX ingress is used, but you can
-modify it for other solutions.
+This sample shows customizations for deploying on Microsoft Azure. The sample
+uses Contour as the ingress controller and auto-generates the HTTPProxy resources
+for the web applications (`AUTOGENERATE_INGRESS=true`, `INGRESS_TYPE=contour`).
+Contour must be installed in the cluster. For manual HTTPProxy configuration, see
+the [Contour sample](../contour).
+
+In addition, the sample auto-generates the configuration needed to identify a
+specific StorageClass to use for the PVCs (`AUTOGENERATE_STORAGECLASS=true`).
+
+_Note: this feature does **not** create any StorageClass resources, it only allows you
+to identify an existing StorageClass. The StorageClass referenced must already exist._
 
 ## Instructions
 
-1. Copy this directory to a local directory (for example, `my-viya4mon-user-dir/`).
+1. Copy this directory to a local directory. For example:
 
-2. If necessary, edit the `azuredisk-v4m.yaml` file to customize the
-storage class that will be used for the deployment.
+```bash
+cp samples/azure-deployment my-viya4mon-user-dir -r
+```
 
-3. Edit the host names in the sample yaml files in both the `monitoring`
-and `logging` subdirectories to match your environment's actual host names.
+2. Set `STORAGECLASS` in `user.env` to the StorageClass to use for all PVCs.
+To use different StorageClasses per component, set `PROMETHEUS_STORAGECLASS`,
+`ALERTMANAGER_STORAGECLASS`, `GRAFANA_STORAGECLASS`, `PUSHGATEWAY_STORAGECLASS`
+or `OPENSEARCH_STORAGECLASS`. See [Customize StorageClass](https://documentation.sas.com/?cdcId=obsrvcdc&cdcVersion=default&docsetId=obsrvdply&docsetTarget=n0auhd4hutsf7xn169hfvriysz4e.htm#p1lvxtk81r8jgun1d789fqaz3lq1).
+
+> [!IMPORTANT]
+> The `azuredisk-v4m` StorageClass used in this sample is only an example created
+> primarily for demonstration purposes. It is neither a recommendation nor a requirement.
+> You can set `STORAGECLASS` to the name of any StorageClass. The only requirement is
+> that the StorageClass must exist prior to running the deployment scripts.
+
+3. Set `BASE_DOMAIN` in `user.env` to the host name used to access the web
+applications. `ROUTING` selects path-based (default) or host-based routing (see
+[Access the Applications](#access-the-applications)). To use TLS certificates for the
+generated HTTPProxy resources, set `INGRESS_CERT` and `INGRESS_KEY`. If you do not
+set them, create the `v4m-ingress-tls-secret` Secret in the `monitoring` and `logging`
+namespaces. Otherwise the generated HTTPProxy resources remain invalid. See
+[Configure Access to Web Applications](https://documentation.sas.com/?softwareId=obsrv&softwareVersion=prod&docsetId=obsrvdply&docsetTarget=n0auhd4hutsf7xn169hfvriysz4e.htm#n0jiph3lcb5rmsn1g71be3cesmo8).
 
 4. Add additional customization as desired.
 
@@ -20,39 +45,38 @@ and `logging` subdirectories to match your environment's actual host names.
    (change the command to use local path that you created in step 1):
 
 ```bash
-export USER_DIR=my-viya4mon-user-dir/azure-deployment
+export USER_DIR=my-viya4mon-user-dir
 ```
 
-1. Run this command:
+6. If you use the `azuredisk-v4m` StorageClass, run this command to create it:
 
 ```bash
-`kubectl apply -f $USER_DIR/azuredisk-v4m.yaml`
+kubectl apply -f $USER_DIR/azuredisk-v4m.yaml
 ```
+
+Skip this step if you set `STORAGECLASS` to a different StorageClass. As noted in
+step 2, `azuredisk-v4m` is only an example for demonstration purposes, and the
+StorageClass you specify must exist prior to running the deployment scripts.
 
 7. Run the standard deployment scripts to deploy monitoring and logging 
 components in Azure.
 
 ## Access the Applications
 
-The monitoring and logging applications in this sample are configured for
-path-based ingress and are available at the following URLs. Be sure to 
-replace the host names in the URLs with the host names for your deployment.
+With path-based routing (`ROUTING=path`), the web applications are available at
+the following URLs, where `host.cluster.example.com` is the value of `BASE_DOMAIN`:
 
-* `https://host.mycluster.example.com/grafana`
-* `https://host.mycluster.example.com/dashboards`
+* `https://monitoring.host.cluster.example.com/grafana`
+* `https://logging.host.cluster.example.com/dashboards`
 
-This sample does not make Prometheus and Alertmanager available since these
-web applications do not provide any sort of user-authentication.  However,
-if you want to make these applications available, you can do so by setting 
-the `enabled` key available in the appropriate section of the `monitoring/user-values=prom-operator.yaml`
-file (e.g. set the key `alertmanager.ingress.enabled` to 'true' to make 
-Alertmanager accessible).
+With host-based routing (`ROUTING=host`), they are available at:
 
-If you have chosen to make these applications available, the applications
-are available at the following URLs.  As mentioned above, be sure to
-replace the host names in the URLs with the host names for your deployment.
+* `https://grafana.host.cluster.example.com`
+* `https://dashboards.host.cluster.example.com`
 
-* `https://host.mycluster.example.com/prometheus`
-* `https://host.mycluster.example.com/alertmanager`
+The URLs are also shown at the end of the deployment.
 
-For an example of using host-based ingress, see the [ingress sample](../ingress).
+This sample does not make Prometheus, Alertmanager and OpenSearch available since these
+web applications do not provide any sort of user-authentication. However,
+if you want to make these applications available, set `PROMETHEUS_INGRESS_ENABLE`,
+`ALERTMANAGER_INGRESS_ENABLE` or `OPENSEARCH_INGRESS_ENABLE` to `true` in `user.env`.

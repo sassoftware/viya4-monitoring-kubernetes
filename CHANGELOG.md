@@ -3,6 +3,15 @@
 * **Overall**
   * [FEATURE] A new sample demonstrates how to direct one, some, or all of the metric-monitoring and log-monitoring 
  components to specific Kubernetes nodes or node pools.
+  * [CHANGE] The Azure deployment sample now uses the auto-generation of StorageClass
+references (`AUTOGENERATE_STORAGECLASS`, `STORAGECLASS`) instead of hard-coded
+references to the `azuredisk-v4m` StorageClass. Any existing StorageClass can be used.
+The `generic-base` sample `user.env` now lists the StorageClass auto-generation options. (Fixes #915)
+  * [CHANGE] The Azure deployment sample now uses Contour instead of the deprecated
+ingress-nginx and auto-generates the HTTPProxy resources for the web applications
+(`AUTOGENERATE_INGRESS=true`, `INGRESS_TYPE=contour`). The ingress-nginx-specific
+Ingress definitions and the user values files that are no longer needed have been
+removed from the sample. (Fixes #921) 
   * [CHANGE] Clarified the warning for backend TLS certificates predating SAN support: the failure
 it describes only applies to Gateway API's `BackendTLSPolicy`, not default Contour or ingress-nginx
 configurations, which don't validate backend certificates.
