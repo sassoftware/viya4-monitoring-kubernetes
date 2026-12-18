@@ -1,6 +1,8 @@
 # SAS Viya Monitoring for Kubernetes
 ## Unreleased
 * **Overall**
+  * [FEATURE] A new sample demonstrates how to direct one, some, or all of the metric-monitoring and log-monitoring 
+ components to specific Kubernetes nodes or node pools.
   * [CHANGE] Clarified the warning for backend TLS certificates predating SAN support: the failure
 it describes only applies to Gateway API's `BackendTLSPolicy`, not default Contour or ingress-nginx
 configurations, which don't validate backend certificates.
