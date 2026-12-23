@@ -26,7 +26,7 @@ registry/repository/image_name:version
 | Metrics | [Admission Webhook](https://github.com/jkroepke/kube-webhook-certgen) | ghcr.io/jkroepke/kube-webhook-certgen:1.11.1 |
 | Metrics | [Kube State Metrics](https://github.com/kubernetes/kube-state-metrics) | registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.20.0 |
 | Metrics | [Node Exporter](https://github.com/prometheus/node_exporter) | quay.io/prometheus/node-exporter:v1.13.1-distroless |
-| Metrics | [Kube RBAC Proxy](https://github.com/kube-rbac-proxy/kube-rbac-proxy) | quay.io/brancz/kube-rbac-proxy:v0.23.1 |
+| Metrics | [Kube RBAC Proxy](https://github.com/kube-rbac-proxy/kube-rbac-proxy) | __RBAC_PROXY_FULL_IMAGE__ |
 | Metrics | [Prometheus](https://github.com/prometheus/prometheus) | quay.io/prometheus/prometheus:v3.16.0-distroless |
 | Metrics | [Prometheus Operator](https://github.com/prometheus-operator/prometheus-operator) | quay.io/prometheus-operator/prometheus-operator:v0.95.2 |
 | Metrics | [Configuration Reloader](https://github.com/prometheus-operator/prometheus-operator/tree/main/cmd/prometheus-config-reloader) | quay.io/prometheus-operator/prometheus-config-reloader:v0.95.2 |
